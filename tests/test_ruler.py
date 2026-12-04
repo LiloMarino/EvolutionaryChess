@@ -17,7 +17,8 @@ from evochess.training.run_dir import RunDir, TrainingSettings
 from evochess.training.train import main
 
 TINY = [
-    "--population", "4", "--games-per-bot", "2", "--max-plies", "10", "--workers", "1",
+    "--population", "4", "--games-per-bot", "2", "--hall-games", "0",
+    "--max-plies", "10", "--workers", "1",
 ]  # fmt: skip
 
 

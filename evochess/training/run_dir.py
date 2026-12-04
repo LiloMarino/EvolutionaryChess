@@ -94,6 +94,9 @@ class TrainingSettings:
     max_plies: int
     seed: int
     ruler_games: int
+    # Padrão dos campos do hall: uma execução gravada sem eles roda sem hall.
+    hall_games: int = 0
+    hall_size: int = 1
 
     def save(self, path: Path) -> None:
         path.write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")

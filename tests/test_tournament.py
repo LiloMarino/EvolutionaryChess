@@ -8,12 +8,18 @@ from evochess.match import MatchResult, play_match
 from evochess.players import RandomPlayer
 from evochess.training.neat_setup import create_genome, load_neat_config
 from evochess.training.tournament import (
+    HallPair,
     Pair,
     PairOutcome,
+    TournamentEvaluator,
+    draw_hall,
+    hall_rng,
+    make_hall_pairs,
     make_pairs,
     pair_outcome,
     play_pair,
     score_bots,
+    validate_hall,
 )
 
 
@@ -106,3 +112,147 @@ def test_play_pair_is_reproducible_by_seed():
     outcomes = [play_pair(first, second, 7, config, 12) for _ in range(2)]
     assert outcomes[0] == outcomes[1]
     assert outcomes[0].first_total + outcomes[0].second_total == pytest.approx(2.0)
+
+
+def test_hall_pairs_give_each_bot_hall_games_half_of_each_color():
+    ids = list(range(6))
+    pairs = make_hall_pairs(ids, 4, 3, random.Random(0))
+    assert Counter(pair.bot for pair in pairs) == Counter({bot: 2 for bot in ids})
+    assert all(0 <= pair.hall_index < 3 for pair in pairs)
+    assert len({pair.seed for pair in pairs}) > 1
+
+
+def test_hall_pairs_are_empty_without_hall_games():
+    assert make_hall_pairs(list(range(6)), 0, 0, random.Random(0)) == []
+
+
+def test_hall_pairs_need_a_champion_to_play_against():
+    with pytest.raises(ValueError, match="hall"):
+        make_hall_pairs([1, 2], 2, 0, random.Random(0))
+
+
+def test_only_the_bot_is_scored_in_hall_pairs():
+    pairs = [Pair(1, 2, 0)]
+    outcomes = [PairOutcome(1.0, 1.0)]
+    hall_pairs = [HallPair(1, 0, 0), HallPair(2, 5, 0)]
+    hall_outcomes = [PairOutcome(2.0, 0.0), PairOutcome(0.5, 1.5)]
+    scores = score_bots(pairs, outcomes, hall_pairs, hall_outcomes)
+    assert set(scores) == {1, 2}
+    assert scores[1] == pytest.approx((1.0 + 2.0) / 4)
+    assert scores[2] == pytest.approx((1.0 + 0.5) / 4)
+
+
+def test_draw_hall_is_reproducible_by_seed_and_generation():
+    drawn = draw_hall(hall_rng(7, 12), 12, 5)
+    assert drawn == draw_hall(hall_rng(7, 12), 12, 5)
+    assert len(set(drawn)) == 5
+    assert all(0 <= generation < 12 for generation in drawn)
+    assert drawn != draw_hall(hall_rng(7, 13), 13, 5)
+
+
+def test_draw_hall_is_smaller_while_there_are_few_champions():
+    assert sorted(draw_hall(hall_rng(1, 3), 3, 10)) == [0, 1, 2]
+    assert draw_hall(hall_rng(1, 0), 0, 10) == []
+
+
+@pytest.mark.parametrize(
+    ("hall_games", "hall_size", "games_per_bot"),
+    [(3, 10, 20), (-2, 10, 20), (20, 10, 20), (22, 10, 20), (4, 0, 20)],
+)
+def test_invalid_hall_settings_are_rejected(hall_games: int, hall_size: int, games_per_bot: int):
+    with pytest.raises(ValueError, match="hall"):
+        validate_hall(hall_games, hall_size, games_per_bot)
+
+
+def test_valid_hall_settings_are_accepted():
+    validate_hall(0, 1, 2)
+    validate_hall(4, 10, 20)
+
+
+class RecordingPool:
+    """Pool que joga as tarefas no próprio processo e guarda o que recebeu."""
+
+    def __init__(self) -> None:
+        self.tasks: list[tuple] = []
+
+    def map(self, function, tasks, chunksize=1):
+        self.tasks = list(tasks)
+        return [function(task) for task in tasks]
+
+
+@pytest.fixture
+def hall_setup(tmp_path):
+    """Config, população de 4 genomas e uma pasta de execução com 2 campeões gravados."""
+    from evochess.training import tournament as tournament_module
+    from evochess.training.run_dir import RunDir, save_champion
+
+    config = load_neat_config()
+    run = RunDir(tmp_path)
+    run.champions_dir.mkdir()
+    champions = [create_genome(config, 100 + generation) for generation in range(2)]
+    for generation, genome in enumerate(champions):
+        save_champion(genome, run.champion_path(generation))
+    tournament_module._init_worker(config, 6)
+    genomes = [(key, create_genome(config, key)) for key in range(4)]
+    return config, run, genomes
+
+
+def make_evaluator(pool, run, hall_games: int, first_generation: int):
+    return TournamentEvaluator(
+        pool,  # pyright: ignore[reportArgumentType]
+        1,
+        4,
+        seed=5,
+        run=run,
+        hall_games=hall_games,
+        hall_size=2,
+        first_generation=first_generation,
+    )
+
+
+def test_generation_zero_has_no_hall(hall_setup):
+    config, run, genomes = hall_setup
+    pool = RecordingPool()
+    make_evaluator(pool, run, 2, 0)(genomes, config)
+    # 4 bots, 4 partidas cada: 2 pares entre irmãos por rodada, 2 rodadas.
+    assert len(pool.tasks) == 4
+    population = {id(genome) for _, genome in genomes}
+    assert all(
+        id(first) in population and id(second) in population for first, second, _ in pool.tasks
+    )
+    assert all(genome.fitness is not None for _, genome in genomes)
+
+
+def test_later_generations_play_hall_pairs_and_only_bots_get_a_fitness(hall_setup):
+    config, run, genomes = hall_setup
+    pool = RecordingPool()
+    make_evaluator(pool, run, 2, 2)(genomes, config)
+    population = {id(genome) for _, genome in genomes}
+    sibling_tasks = [task for task in pool.tasks if id(task[1]) in population]
+    hall_tasks = [task for task in pool.tasks if id(task[1]) not in population]
+    # 2 partidas contra o hall (1 par) por bot e 2 contra irmãos (1 rodada de 2 pares).
+    assert len(hall_tasks) == 4
+    assert len(sibling_tasks) == 2
+    assert Counter(id(first) for first, _, _ in hall_tasks) == Counter(
+        {id(genome): 1 for _, genome in genomes}
+    )
+    assert all(genome.fitness is not None and 0 <= genome.fitness <= 1 for _, genome in genomes)
+
+
+def test_hall_off_keeps_the_sibling_pairing_of_the_generation(hall_setup):
+    config, run, genomes = hall_setup
+    pool = RecordingPool()
+    make_evaluator(pool, run, 0, 2)(genomes, config)
+    expected = make_pairs([key for key, _ in genomes], 4, random.Random("5:2"))
+    by_id = dict(genomes)
+    assert pool.tasks == [(by_id[p.first], by_id[p.second], p.seed) for p in expected]
+
+
+def test_hall_does_not_change_the_sibling_pairing_rng(hall_setup):
+    config, run, genomes = hall_setup
+    pool = RecordingPool()
+    make_evaluator(pool, run, 2, 2)(genomes, config)
+    expected = make_pairs([key for key, _ in genomes], 2, random.Random("5:2"))
+    by_id = dict(genomes)
+    sibling_tasks = [(by_id[p.first], by_id[p.second], p.seed) for p in expected]
+    assert pool.tasks[: len(sibling_tasks)] == sibling_tasks

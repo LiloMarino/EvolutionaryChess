@@ -20,6 +20,8 @@ TINY = [
     "4",
     "--games-per-bot",
     "2",
+    "--hall-games",
+    "0",
     "--max-plies",
     "10",
     "--workers",
@@ -81,20 +83,24 @@ def test_resume_reuses_the_tournament_settings_of_the_run(
 ):
     main(["--generations", "1", "--seed", "9", "--out-dir", str(tmp_path), *TINY])
     run = only_run(tmp_path)
-    assert TrainingSettings.load(run.settings_path) == TrainingSettings(2, 10, 9, 2)
+    assert TrainingSettings.load(run.settings_path) == TrainingSettings(2, 10, 9, 2, 0, 10)
 
-    seen: list[tuple[int, int]] = []
+    seen: list[tuple[int, int, int, int]] = []
     original = train_module.TournamentEvaluator
 
     class Spy(original):
-        def __init__(self, pool, workers, games_per_bot, seed, first_generation=0):
-            seen.append((games_per_bot, seed))
-            super().__init__(pool, workers, games_per_bot, seed, first_generation)
+        def __init__(
+            self, pool, workers, games_per_bot, seed, run, hall_games, hall_size, **kwargs
+        ):
+            seen.append((games_per_bot, seed, hall_games, hall_size))
+            super().__init__(
+                pool, workers, games_per_bot, seed, run, hall_games, hall_size, **kwargs
+            )
 
     monkeypatch.setattr(train_module, "TournamentEvaluator", Spy)
     checkpoint = run.checkpoints_dir / "checkpoint-1"
     main(["--generations", "1", "--workers", "1", "--resume", str(checkpoint)])
-    assert seen == [(2, 9)]
+    assert seen == [(2, 9, 0, 10)]
     assert run.champion_path(1).exists()
 
 
@@ -106,6 +112,8 @@ def test_resume_reuses_the_tournament_settings_of_the_run(
         ["--seed", "1"],
         ["--population", "4"],
         ["--ruler-games", "2"],
+        ["--hall-games", "0"],
+        ["--hall-size", "10"],
     ],
 )
 def test_tournament_flags_are_rejected_with_resume(tmp_path: Path, flag: list[str]):
@@ -119,3 +127,46 @@ def test_odd_games_per_bot_is_rejected(tmp_path: Path):
     with pytest.raises(SystemExit):
         main(["--games-per-bot", "3", "--out-dir", str(tmp_path)])
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    "flags",
+    [
+        ["--hall-games", "3"],
+        ["--hall-games", "20"],
+        ["--hall-games", "-2"],
+        ["--hall-size", "0"],
+    ],
+)
+def test_invalid_hall_flags_are_rejected(tmp_path: Path, flags: list[str]):
+    with pytest.raises(SystemExit):
+        main(["--out-dir", str(tmp_path), *flags])
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_new_run_saves_the_hall_defaults(tmp_path: Path):
+    main(
+        ["--generations", "1", "--seed", "3", "--out-dir", str(tmp_path)]
+        + ["--population", "4", "--games-per-bot", "6", "--max-plies", "10"]
+        + ["--workers", "1", "--ruler-games", "2"]
+    )
+    settings = TrainingSettings.load(only_run(tmp_path).settings_path)
+    assert (settings.hall_games, settings.hall_size) == (4, 10)
+
+
+def test_settings_without_hall_fields_load_with_the_hall_off(tmp_path: Path):
+    path = tmp_path / "training.json"
+    path.write_text(
+        '{"games_per_bot": 2, "max_plies": 10, "seed": 9, "ruler_games": 2}', encoding="utf-8"
+    )
+    assert TrainingSettings.load(path).hall_games == 0
+
+
+def test_training_with_the_hall_on_runs_several_generations(tmp_path: Path):
+    main(
+        ["--generations", "3", "--seed", "3", "--out-dir", str(tmp_path)]
+        + ["--population", "4", "--games-per-bot", "4", "--hall-games", "2", "--hall-size", "2"]
+        + ["--max-plies", "10", "--workers", "1", "--ruler-games", "2"]
+    )
+    run = only_run(tmp_path)
+    assert len(list(run.champions_dir.iterdir())) == 3

@@ -19,6 +19,7 @@ from evochess.training.tournament import (
     TournamentEvaluator,
     create_pool,
     validate_games_per_bot,
+    validate_hall,
 )
 
 DEFAULT_GENERATIONS = 100
@@ -26,6 +27,8 @@ DEFAULT_POPULATION = 200
 DEFAULT_GAMES_PER_BOT = 20
 DEFAULT_MAX_PLIES = 200
 DEFAULT_RULER_GAMES = 20
+DEFAULT_HALL_GAMES = 4
+DEFAULT_HALL_SIZE = 10
 CHECKPOINT_PREFIX = "checkpoint-"
 
 
@@ -107,6 +110,7 @@ def train(
     config = load_neat_config(run.config_path)
     settings = TrainingSettings.load(run.settings_path)
     validate_games_per_bot(settings.games_per_bot)
+    validate_hall(settings.hall_games, settings.hall_size, settings.games_per_bot)
     validate_ruler_games(settings.ruler_games)
     if resume_from is None:
         population = neat.Population(config, seed=settings.seed)
@@ -127,6 +131,9 @@ def train(
             workers,
             settings.games_per_bot,
             settings.seed,
+            run,
+            settings.hall_games,
+            settings.hall_size,
             first_generation=population.generation,
         )
         population.run(evaluator, generations)
@@ -152,6 +159,21 @@ def _parser() -> argparse.ArgumentParser:
         type=int,
         default=None,
         help=f"partidas de cada bot por geração, número par (padrão: {DEFAULT_GAMES_PER_BOT})",
+    )
+    parser.add_argument(
+        "--hall-games",
+        type=int,
+        default=None,
+        help=(
+            "partidas de cada bot por geração contra campeões de gerações passadas, número par "
+            f"menor que --games-per-bot (padrão: {DEFAULT_HALL_GAMES})"
+        ),
+    )
+    parser.add_argument(
+        "--hall-size",
+        type=int,
+        default=None,
+        help=f"campeões antigos sorteados por geração (padrão: {DEFAULT_HALL_SIZE})",
     )
     parser.add_argument(
         "--max-plies",
@@ -197,8 +219,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     if resume is None:
         games_per_bot = DEFAULT_GAMES_PER_BOT if args.games_per_bot is None else args.games_per_bot
         ruler_games = DEFAULT_RULER_GAMES if args.ruler_games is None else args.ruler_games
+        hall_games = DEFAULT_HALL_GAMES if args.hall_games is None else args.hall_games
+        hall_size = DEFAULT_HALL_SIZE if args.hall_size is None else args.hall_size
         try:
             validate_games_per_bot(games_per_bot)
+            validate_hall(hall_games, hall_size, games_per_bot)
             validate_ruler_games(ruler_games)
         except ValueError as error:
             parser.error(str(error))
@@ -207,6 +232,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             max_plies=DEFAULT_MAX_PLIES if args.max_plies is None else args.max_plies,
             seed=random.SystemRandom().randrange(2**32) if args.seed is None else args.seed,
             ruler_games=ruler_games,
+            hall_games=hall_games,
+            hall_size=hall_size,
         )
         run = create_run(args.out_dir, args.population or DEFAULT_POPULATION, settings)
     else:
@@ -217,6 +244,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             "--max-plies": args.max_plies,
             "--seed": args.seed,
             "--ruler-games": args.ruler_games,
+            "--hall-games": args.hall_games,
+            "--hall-size": args.hall_size,
         }
         for flag, value in fixed.items():
             if value is not None:

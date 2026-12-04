@@ -13,6 +13,7 @@ import neat
 from evochess.match import MatchResult, play_match
 from evochess.players import NetworkPlayer
 from evochess.training.neat_setup import create_network
+from evochess.training.run_dir import RunDir, load_champion
 
 SEED_BITS = 32
 
@@ -26,6 +27,17 @@ class Pair:
     seed: int
     # A nota de `first` sempre conta; a de `second` não conta no par extra da população ímpar.
     counts_for_second: bool = True
+
+
+@dataclass(frozen=True)
+class HallPair:
+    """Duas partidas com a mesma abertura (`seed`) entre um bot da população e um campeão do
+    hall: o bot joga de brancas numa e de pretas na outra. `hall_index` é a posição do campeão
+    na lista do hall da geração; só `bot` recebe nota."""
+
+    bot: int
+    hall_index: int
+    seed: int
 
 
 @dataclass(frozen=True)
@@ -44,6 +56,19 @@ def validate_even_games(name: str, count: int) -> None:
 
 def validate_games_per_bot(games_per_bot: int) -> None:
     validate_even_games("games_per_bot", games_per_bot)
+
+
+def validate_hall(hall_games: int, hall_size: int, games_per_bot: int) -> None:
+    """Partidas contra o hall: contagem par, menor que `games_per_bot` (sobram partidas entre
+    irmãos), e pelo menos um campeão sorteado por geração."""
+    if hall_games < 0 or hall_games % 2 != 0:
+        raise ValueError(f"hall_games deve ser par e pelo menos 0, recebido {hall_games}")
+    if hall_games >= games_per_bot:
+        raise ValueError(
+            f"hall_games ({hall_games}) deve ser menor que games_per_bot ({games_per_bot})"
+        )
+    if hall_size < 1:
+        raise ValueError(f"hall_size deve ser pelo menos 1, recebido {hall_size}")
 
 
 def make_pairs(ids: Sequence[int], games_per_bot: int, rng: random.Random) -> list[Pair]:
@@ -71,6 +96,36 @@ def make_pairs(ids: Sequence[int], games_per_bot: int, rng: random.Random) -> li
     return pairs
 
 
+def hall_rng(seed: int, generation: int) -> random.Random:
+    """Rng próprio do hall (sorteio dos campeões e dos pares), derivado da seed e da geração;
+    o rng do pareamento dos irmãos é outro."""
+    return random.Random(f"{seed}:hall:{generation}")
+
+
+def draw_hall(rng: random.Random, generation: int, hall_size: int) -> list[int]:
+    """Gerações dos campeões do hall: até `hall_size` sorteadas entre `0..generation-1`."""
+    return rng.sample(range(generation), min(hall_size, generation))
+
+
+def make_hall_pairs(
+    ids: Sequence[int], hall_games: int, hall_count: int, rng: random.Random
+) -> list[HallPair]:
+    """Cada id joga `hall_games` partidas, metade de cada cor, contra campeões do hall.
+
+    São `hall_games / 2` pares por id, cada um contra um campeão sorteado das `hall_count`
+    posições do hall.
+    """
+    if hall_games == 0:
+        return []
+    if hall_count < 1:
+        raise ValueError("o hall precisa de pelo menos 1 campeão")
+    return [
+        HallPair(bot, rng.randrange(hall_count), rng.getrandbits(SEED_BITS))
+        for bot in ids
+        for _ in range(hall_games // 2)
+    ]
+
+
 def pair_outcome(first_as_white: MatchResult, second_as_white: MatchResult) -> PairOutcome:
     """Soma, para cada bot, a nota do lado que ele jogou em cada uma das duas partidas."""
     return PairOutcome(
@@ -79,8 +134,14 @@ def pair_outcome(first_as_white: MatchResult, second_as_white: MatchResult) -> P
     )
 
 
-def score_bots(pairs: Sequence[Pair], outcomes: Sequence[PairOutcome]) -> dict[int, float]:
-    """Nota de cada bot: média das notas das partidas que contam para ele."""
+def score_bots(
+    pairs: Sequence[Pair],
+    outcomes: Sequence[PairOutcome],
+    hall_pairs: Sequence[HallPair] = (),
+    hall_outcomes: Sequence[PairOutcome] = (),
+) -> dict[int, float]:
+    """Nota de cada bot: média das notas das partidas que contam para ele, contra irmãos e
+    contra o hall. O campeão do hall não recebe nota."""
     totals: defaultdict[int, float] = defaultdict(float)
     games: defaultdict[int, int] = defaultdict(int)
     for pair, outcome in zip(pairs, outcomes, strict=True):
@@ -89,6 +150,9 @@ def score_bots(pairs: Sequence[Pair], outcomes: Sequence[PairOutcome]) -> dict[i
         if pair.counts_for_second:
             totals[pair.second] += outcome.second_total
             games[pair.second] += 2
+    for hall_pair, outcome in zip(hall_pairs, hall_outcomes, strict=True):
+        totals[hall_pair.bot] += outcome.first_total
+        games[hall_pair.bot] += 2
     return {bot: totals[bot] / games[bot] for bot in games}
 
 
@@ -151,7 +215,8 @@ def create_pool(config: neat.Config, workers: int, max_plies: int) -> Iterator[P
 
 
 class TournamentEvaluator:
-    """Função de avaliação do NEAT: cada geração é um torneio entre os genomas da população."""
+    """Função de avaliação do NEAT: cada geração é um torneio entre os genomas da população,
+    com parte das partidas contra campeões de gerações passadas (o hall)."""
 
     def __init__(
         self,
@@ -159,23 +224,47 @@ class TournamentEvaluator:
         workers: int,
         games_per_bot: int,
         seed: int,
+        run: RunDir,
+        hall_games: int,
+        hall_size: int,
         first_generation: int = 0,
     ):
         validate_games_per_bot(games_per_bot)
+        validate_hall(hall_games, hall_size, games_per_bot)
         self._pool = pool
         self._workers = workers
         self._games_per_bot = games_per_bot
         self._seed = seed
+        self._run = run
+        self._hall_games = hall_games
+        self._hall_size = hall_size
         self.generation = first_generation
 
     def __call__(self, genomes: list[tuple[int, neat.DefaultGenome]], config: neat.Config) -> None:
-        # O pareamento deriva da seed e da geração: refazer a geração refaz o torneio.
-        rng = random.Random(f"{self._seed}:{self.generation}")
+        generation = self.generation
         self.generation += 1
         by_id = dict(genomes)
-        pairs = make_pairs(list(by_id), self._games_per_bot, rng)
+        ids = list(by_id)
+        # Os campeões 0..g-1 estão em disco ao avaliar a geração g: o ChampionReporter grava o
+        # de cada geração ao terminá-la, e uma execução retomada já os tem de antes.
+        rng_hall = hall_rng(self._seed, generation)
+        hall = (
+            [
+                load_champion(self._run.champion_path(champion_generation))
+                for champion_generation in draw_hall(rng_hall, generation, self._hall_size)
+            ]
+            if self._hall_games > 0
+            else []
+        )
+        hall_games = self._hall_games if hall else 0
+        # O pareamento dos irmãos deriva da seed e da geração: refazer a geração refaz o torneio.
+        rng = random.Random(f"{self._seed}:{generation}")
+        pairs = make_pairs(ids, self._games_per_bot - hall_games, rng)
+        hall_pairs = make_hall_pairs(ids, hall_games, len(hall), rng_hall)
         tasks = [(by_id[pair.first], by_id[pair.second], pair.seed) for pair in pairs]
+        tasks += [(by_id[pair.bot], hall[pair.hall_index], pair.seed) for pair in hall_pairs]
         chunksize = max(1, len(tasks) // (self._workers * 8))
         outcomes = self._pool.map(_play_pair_task, tasks, chunksize=chunksize)
-        for bot, score in score_bots(pairs, outcomes).items():
+        scores = score_bots(pairs, outcomes[: len(pairs)], hall_pairs, outcomes[len(pairs) :])
+        for bot, score in scores.items():
             by_id[bot].fitness = score  # pyright: ignore[reportAttributeAccessIssue]
