@@ -21,7 +21,6 @@
 | **N3** | — | Jogar contra o bot numa tela bonita | — | [F9](#f9), [F18](#f18), [F20](#f20) | — | — | — |
 | **N4** | — | Rever as partidas que os bots jogaram | — | [F3](#f3), [F14](#f14) | — | — | — |
 | **N5** | — | Saber qual modelagem faz o bot evoluir melhor | — | [F15](#f15), [F16](#f16), [F17](#f17) | — | — | — |
-| [**F7**](#f7) | Feature | Treino por torneio com NEAT | M2 | — | Alto | Bom | ⏳ |
 | [**F8**](#f8) | Feature | Régua: campeão de cada geração contra o RandomPlayer | M2 | — | Baixo | Excelente | ⏳ |
 | [**F9**](#f9) | Feature | HumanPlayer e tela web para jogar contra o bot | M3 | — | Alto | Bom | ⏳ |
 | [**F10**](#f10) | Feature | Hall da fama no torneio | M4 | — | Baixo | Bom | ⏳ |
@@ -37,7 +36,7 @@
 | [**F20**](#f20) | Feature | Ajuste fino com partidas contra pessoas | — | — | — | — | 🔍 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (12 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (13 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -53,6 +52,7 @@
 | [**F4**](#f4) | Docs | README aponta para as decisões | M1 | — | — | — | ✅ |
 | [**F5**](#f5) | Feature | NetworkPlayer | M2 | — | — | — | ✅ |
 | [**F6**](#f6) | Spike | Medir quantas partidas por segundo o simulador aguenta | M2 | — | — | — | ✅ |
+| [**F7**](#f7) | Feature | Treino por torneio com NEAT | M2 | — | — | — | ✅ |
 
 </details>
 
@@ -64,7 +64,9 @@
 
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [**F7**](#f7) | Feature | Treino por torneio com NEAT | M2 · 3º | 10 | Alto | Bom | ⏳ |
+| [**F8**](#f8) | Feature | Régua: campeão de cada geração contra o RandomPlayer | M2 · 4º | 5 | Baixo | Excelente | ⏳ |
+| [**F9**](#f9) | Feature | HumanPlayer e tela web para jogar contra o bot | M3 · 1º | 2 | Alto | Bom | ⏳ |
+| [**F10**](#f10) | Feature | Hall da fama no torneio | M4 · 1º | 0 | Baixo | Bom | ⏳ |
 
 ---
 
@@ -91,13 +93,13 @@
 >
 > **Serve:** N1, N2
 >
-> **Progresso:** 2/4 concluídos
+> **Progresso:** 3/4 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [**F5**](#f5) | Feature | NetworkPlayer | — | ✅ Concluído |
 | 2 | [**F6**](#f6) | Spike | Medir quantas partidas por segundo o simulador aguenta | — | ✅ Concluído |
-| 3 | [**F7**](#f7) | Feature | Treino por torneio com NEAT | [F3](#f3), [F5](#f5), [F6](#f6) | ⏳ Pendente |
+| 3 | [**F7**](#f7) | Feature | Treino por torneio com NEAT | — | ✅ Concluído |
 | 4 | [**F8**](#f8) | Feature | Régua: campeão de cada geração contra o RandomPlayer | [F7](#f7) | ⏳ Pendente |
 
 ### M3 — Jogar contra o campeão
@@ -141,14 +143,10 @@
 
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **F7** | Feature | Treino por torneio com NEAT | N1 | D5, D6 | M2 | [F3](#f3), [F5](#f5), [F6](#f6) | Alto | Alto | Alto | Bom |
 | **F8** | Feature | Régua: campeão de cada geração contra o RandomPlayer | N2 | — | M2 | [F7](#f7) | Baixo | Baixo | Alto | Excelente |
 | **F9** | Feature | HumanPlayer e tela web para jogar contra o bot | N3 | D2 | M3 | [F3](#f3), [F7](#f7) | Alto | Médio | Alto | Bom |
 | **F10** | Feature | Hall da fama no torneio | N1 | — | M4 | [F7](#f7) | Baixo | Médio | Médio | Bom |
 | **F11** | Feature | Liga de campeões com Elo | N2 | — | M4 | [F7](#f7), [F8](#f8) | Médio | Médio | Alto | Bom |
-
-<a id="f7"></a>
-**F7 — Treino por torneio com NEAT.** Cada geração: cada bot joga K partidas contra adversários sorteados da própria população, metade de brancas e metade de pretas (as brancas têm vantagem), e a nota dele é a média das notas das partidas (D5). As partidas rodam em paralelo, uma por núcleo. Usa o neat-python (D6) com configuração de 64 entradas e 1 saída; salva checkpoint a cada geração e o campeão (genoma de maior nota) num arquivo por geração, para a régua (F8) e a tela de jogo (F9). Tamanho da população, K e limite de lances vêm do spike F6.
 
 <a id="f8"></a>
 **F8 — Régua: campeão de cada geração contra o RandomPlayer.** Depois de cada geração, o campeão joga N partidas (ex.: 20, metade de cada cor) contra o RandomPlayer, fora da nota do torneio. Registra vitórias, empates e derrotas num CSV por geração e gera um gráfico (matplotlib) da porcentagem de pontos ao longo das gerações, sempre com o tamanho da amostra ("18 de 20", e não só "90%"). É a primeira resposta da N2; essa régua satura quando o campeão passa a vencer sempre, e a partir daí quem mede é a liga com Elo (F11).
@@ -225,6 +223,7 @@
 | **F4** | Docs | README aponta para as decisões | — | — | M1 |
 | **F5** | Feature | NetworkPlayer | N1 | D3, D4 | M2 |
 | **F6** | Spike | Medir quantas partidas por segundo o simulador aguenta | N1 | — | M2 |
+| **F7** | Feature | Treino por torneio com NEAT | N1 | D5, D6 | M2 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do projeto Python.** `pyproject.toml` com o pacote `evochess`, dependências `chess` (python-chess) e `neat-python`, `pytest` para testes e um `.gitignore` de Python. Estrutura inicial: `evochess/players/`, `evochess/match.py`, `evochess/training/`. Confere-se com `pytest` rodando um teste vazio e `python -c "import chess, neat"`. Serve de base para todos os outros itens (D1).
@@ -245,6 +244,9 @@
 <a id="f6"></a>
 **F6 — Medir quantas partidas por segundo o simulador aguenta.** Pergunta: quanto custa uma partida, e quantas cabem numa geração? Mede RandomPlayer × RandomPlayer e NetworkPlayer × NetworkPlayer (rede pequena de NEAT), com 1 processo e com um processo por núcleo (multiprocessing), para limites de 100 e 200 lances. Critério: com o número medido, escolher tamanho da população, partidas por bot e limite de lances para que uma geração leve poucos minutos numa máquina comum; o resultado vira a configuração padrão da F7.
 **Resultado** (`evochess-bench`, 200 partidas por combinação, 6 núcleos): NetworkPlayer × NetworkPlayer faz 5 partidas/s com 1 processo e 22 com 6 (limite de 200 plies; 7 e 32 com limite de 100); RandomPlayer × RandomPlayer faz 70 e 230. Os 6 processos rendem cerca de 4,4×. Numa partida de rede, a codificação do tabuleiro leva cerca de 65% do tempo, a rede 21% e as regras do xadrez 12%. Padrão da F7, para uma geração de cerca de 2 minutos: população 200, 20 partidas por bot (10 adversários, ida e volta) e limite de 200 plies, ou seja 2.000 partidas, cerca de 90 s, mais as 20 da régua. A folga cobre o crescimento das redes.
+
+<a id="f7"></a>
+**F7 — Treino por torneio com NEAT.** Cada geração: cada bot joga K partidas contra adversários sorteados da própria população, metade de brancas e metade de pretas (as brancas têm vantagem), e a nota dele é a média das notas das partidas (D5). As partidas rodam em paralelo, uma por núcleo. Usa o neat-python (D6) com configuração de 64 entradas e 1 saída; salva checkpoint a cada geração e o campeão (genoma de maior nota) num arquivo por geração, para a régua (F8) e a tela de jogo (F9). Tamanho da população, K e limite de lances vêm do spike F6.
 
 ---
 
