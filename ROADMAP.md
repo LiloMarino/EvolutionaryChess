@@ -21,7 +21,6 @@
 | **N3** | — | Jogar contra o bot numa tela bonita | — | [F9](#f9), [F18](#f18), [F20](#f20) | — | — | — |
 | **N4** | — | Rever as partidas que os bots jogaram | — | [F3](#f3), [F14](#f14) | — | — | — |
 | **N5** | — | Saber qual modelagem faz o bot evoluir melhor | — | [F15](#f15), [F16](#f16), [F17](#f17) | — | — | — |
-| [**F5**](#f5) | Feature | NetworkPlayer | M2 | — | Médio | Excelente | ⏳ |
 | [**F6**](#f6) | Spike | Medir quantas partidas por segundo o simulador aguenta | M2 | — | Baixo | Excelente | ⏳ |
 | [**F7**](#f7) | Feature | Treino por torneio com NEAT | M2 | — | Alto | Bom | ⏳ |
 | [**F8**](#f8) | Feature | Régua: campeão de cada geração contra o RandomPlayer | M2 | — | Baixo | Excelente | ⏳ |
@@ -39,7 +38,7 @@
 | [**F20**](#f20) | Feature | Ajuste fino com partidas contra pessoas | — | — | — | — | 🔍 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (10 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (11 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -53,6 +52,7 @@
 | [**F2**](#f2) | Feature | Interface Player e RandomPlayer | M1 | — | — | — | ✅ |
 | [**F3**](#f3) | Feature | Partida entre dois jogadores, com nota e PGN | M1 | — | — | — | ✅ |
 | [**F4**](#f4) | Docs | README aponta para as decisões | M1 | — | — | — | ✅ |
+| [**F5**](#f5) | Feature | NetworkPlayer | M2 | — | — | — | ✅ |
 
 </details>
 
@@ -64,7 +64,7 @@
 
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [**F5**](#f5) | Feature | NetworkPlayer | M2 · 1º | 14 | Médio | Excelente | ⏳ |
+| [**F6**](#f6) | Spike | Medir quantas partidas por segundo o simulador aguenta | M2 · 2º | 11 | Baixo | Excelente | ⏳ |
 
 ---
 
@@ -91,11 +91,11 @@
 >
 > **Serve:** N1, N2
 >
-> **Progresso:** 0/4 concluídos
+> **Progresso:** 1/4 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [**F5**](#f5) | Feature | NetworkPlayer | [F2](#f2) | ⏳ Pendente |
+| 1 | [**F5**](#f5) | Feature | NetworkPlayer | — | ✅ Concluído |
 | 2 | [**F6**](#f6) | Spike | Medir quantas partidas por segundo o simulador aguenta | [F3](#f3), [F5](#f5) | ⏳ Pendente |
 | 3 | [**F7**](#f7) | Feature | Treino por torneio com NEAT | [F3](#f3), [F5](#f5), [F6](#f6) | ⏳ Pendente |
 | 4 | [**F8**](#f8) | Feature | Régua: campeão de cada geração contra o RandomPlayer | [F7](#f7) | ⏳ Pendente |
@@ -141,16 +141,12 @@
 
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **F5** | Feature | NetworkPlayer | N1 | D3, D4 | M2 | [F2](#f2) | Médio | Médio | Alto | Excelente |
 | **F6** | Spike | Medir quantas partidas por segundo o simulador aguenta | N1 | — | M2 | [F3](#f3), [F5](#f5) | Baixo | Baixo | Alto | Excelente |
 | **F7** | Feature | Treino por torneio com NEAT | N1 | D5, D6 | M2 | [F3](#f3), [F5](#f5), [F6](#f6) | Alto | Alto | Alto | Bom |
 | **F8** | Feature | Régua: campeão de cada geração contra o RandomPlayer | N2 | — | M2 | [F7](#f7) | Baixo | Baixo | Alto | Excelente |
 | **F9** | Feature | HumanPlayer e tela web para jogar contra o bot | N3 | D2 | M3 | [F3](#f3), [F7](#f7) | Alto | Médio | Alto | Bom |
 | **F10** | Feature | Hall da fama no torneio | N1 | — | M4 | [F7](#f7) | Baixo | Médio | Médio | Bom |
 | **F11** | Feature | Liga de campeões com Elo | N2 | — | M4 | [F7](#f7), [F8](#f8) | Médio | Médio | Alto | Bom |
-
-<a id="f5"></a>
-**F5 — NetworkPlayer.** Recebe uma rede (o genoma do NEAT já convertido) e escolhe a jogada pela D3: para cada jogada legal, aplica no tabuleiro, codifica o resultado em 64 números pela D4 (peças de quem escolhe positivas, tabuleiro espelhado quando joga de pretas), pede a nota à rede e joga a de maior nota; empate de nota é desfeito por sorteio. A codificação fica numa função própria `encode_board(board, perspective)` com testes (posição inicial vista das brancas e das pretas dá o mesmo vetor).
 
 <a id="f6"></a>
 **F6 — Medir quantas partidas por segundo o simulador aguenta.** Pergunta: quanto custa uma partida, e quantas cabem numa geração? Mede RandomPlayer × RandomPlayer e NetworkPlayer × NetworkPlayer (rede pequena de NEAT), com 1 processo e com um processo por núcleo (multiprocessing), para limites de 100 e 200 lances. Critério: com o número medido, escolher tamanho da população, partidas por bot e limite de lances para que uma geração leve poucos minutos numa máquina comum; o resultado vira a configuração padrão da F7.
@@ -231,6 +227,7 @@
 | **F2** | Feature | Interface Player e RandomPlayer | N1 | D2 | M1 |
 | **F3** | Feature | Partida entre dois jogadores, com nota e PGN | N1, N4 | D1, D5 | M1 |
 | **F4** | Docs | README aponta para as decisões | — | — | M1 |
+| **F5** | Feature | NetworkPlayer | N1 | D3, D4 | M2 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do projeto Python.** `pyproject.toml` com o pacote `evochess`, dependências `chess` (python-chess) e `neat-python`, `pytest` para testes e um `.gitignore` de Python. Estrutura inicial: `evochess/players/`, `evochess/match.py`, `evochess/training/`. Confere-se com `pytest` rodando um teste vazio e `python -c "import chess, neat"`. Serve de base para todos os outros itens (D1).
@@ -244,6 +241,9 @@
 
 <a id="f4"></a>
 **F4 — README aponta para as decisões.** Para quem chega ao repositório. A seção "Perguntas em aberto" do README é substituída por um resumo de uma linha de cada escolha (saída, entrada, nota da partida, motor), com link para o DECISIONS.md e o ROADMAP.md, que guardam o porquê e o plano.
+
+<a id="f5"></a>
+**F5 — NetworkPlayer.** Recebe uma rede (o genoma do NEAT já convertido) e escolhe a jogada pela D3: para cada jogada legal, aplica no tabuleiro, codifica o resultado em 64 números pela D4 (peças de quem escolhe positivas, tabuleiro espelhado quando joga de pretas), pede a nota à rede e joga a de maior nota; empate de nota é desfeito por sorteio. A codificação fica numa função própria `encode_board(board, perspective)` com testes (posição inicial vista das brancas e das pretas dá o mesmo vetor).
 
 ---
 
