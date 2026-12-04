@@ -12,6 +12,7 @@ import neat
 from neat.math_util import mean
 from neat.reporting import BaseReporter
 
+from evochess.training.league import LeagueReporter, validate_league
 from evochess.training.neat_setup import load_neat_config
 from evochess.training.ruler import RulerReporter, validate_ruler_games
 from evochess.training.run_dir import RunDir, TrainingSettings, save_champion
@@ -29,6 +30,9 @@ DEFAULT_MAX_PLIES = 200
 DEFAULT_RULER_GAMES = 20
 DEFAULT_HALL_GAMES = 4
 DEFAULT_HALL_SIZE = 10
+DEFAULT_LEAGUE_EVERY = 5
+DEFAULT_LEAGUE_OPPONENTS = 8
+DEFAULT_LEAGUE_GAMES = 6
 CHECKPOINT_PREFIX = "checkpoint-"
 
 
@@ -112,6 +116,7 @@ def train(
     validate_games_per_bot(settings.games_per_bot)
     validate_hall(settings.hall_games, settings.hall_size, settings.games_per_bot)
     validate_ruler_games(settings.ruler_games)
+    validate_league(settings.league_every, settings.league_opponents, settings.league_games)
     if resume_from is None:
         population = neat.Population(config, seed=settings.seed)
     else:
@@ -126,6 +131,17 @@ def train(
     with create_pool(config, workers, settings.max_plies) as pool:
         # A régua joga no pool do torneio, por isso o reporter nasce com o pool aberto.
         population.add_reporter(RulerReporter(run, pool, settings.ruler_games, settings.seed))
+        if settings.league_every > 0:
+            population.add_reporter(
+                LeagueReporter(
+                    run,
+                    pool,
+                    settings.league_every,
+                    settings.league_opponents,
+                    settings.league_games,
+                    settings.seed,
+                )
+            )
         evaluator = TournamentEvaluator(
             pool,
             workers,
@@ -191,6 +207,33 @@ def _parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--league-every",
+        type=int,
+        default=None,
+        help=(
+            "a cada quantas gerações o campeão joga a liga de campeões com Elo, 0 desliga "
+            f"(padrão: {DEFAULT_LEAGUE_EVERY})"
+        ),
+    )
+    parser.add_argument(
+        "--league-opponents",
+        type=int,
+        default=None,
+        help=(
+            "campeões antigos sorteados como adversários em cada rodada da liga "
+            f"(padrão: {DEFAULT_LEAGUE_OPPONENTS})"
+        ),
+    )
+    parser.add_argument(
+        "--league-games",
+        type=int,
+        default=None,
+        help=(
+            "partidas do campeão contra cada adversário da liga e contra o RandomPlayer, "
+            f"número par (padrão: {DEFAULT_LEAGUE_GAMES})"
+        ),
+    )
+    parser.add_argument(
         "--workers",
         type=int,
         default=os.cpu_count() or 1,
@@ -221,10 +264,16 @@ def main(argv: Sequence[str] | None = None) -> None:
         ruler_games = DEFAULT_RULER_GAMES if args.ruler_games is None else args.ruler_games
         hall_games = DEFAULT_HALL_GAMES if args.hall_games is None else args.hall_games
         hall_size = DEFAULT_HALL_SIZE if args.hall_size is None else args.hall_size
+        league_every = DEFAULT_LEAGUE_EVERY if args.league_every is None else args.league_every
+        league_opponents = (
+            DEFAULT_LEAGUE_OPPONENTS if args.league_opponents is None else args.league_opponents
+        )
+        league_games = DEFAULT_LEAGUE_GAMES if args.league_games is None else args.league_games
         try:
             validate_games_per_bot(games_per_bot)
             validate_hall(hall_games, hall_size, games_per_bot)
             validate_ruler_games(ruler_games)
+            validate_league(league_every, league_opponents, league_games)
         except ValueError as error:
             parser.error(str(error))
         settings = TrainingSettings(
@@ -234,6 +283,9 @@ def main(argv: Sequence[str] | None = None) -> None:
             ruler_games=ruler_games,
             hall_games=hall_games,
             hall_size=hall_size,
+            league_every=league_every,
+            league_opponents=league_opponents,
+            league_games=league_games,
         )
         run = create_run(args.out_dir, args.population or DEFAULT_POPULATION, settings)
     else:
@@ -246,6 +298,9 @@ def main(argv: Sequence[str] | None = None) -> None:
             "--ruler-games": args.ruler_games,
             "--hall-games": args.hall_games,
             "--hall-size": args.hall_size,
+            "--league-every": args.league_every,
+            "--league-opponents": args.league_opponents,
+            "--league-games": args.league_games,
         }
         for flag, value in fixed.items():
             if value is not None:

@@ -85,9 +85,14 @@ def make_ruler_schedule(ruler_games: int, seed: int, generation: int) -> list[Ru
     """As partidas da geração: cada abertura sorteada é jogada com o campeão de brancas e de
     pretas. As seeds derivam da seed da execução e da geração."""
     validate_ruler_games(ruler_games)
-    rng = random.Random(f"{seed}:ruler:{generation}")
+    return draw_ruler_specs(random.Random(f"{seed}:ruler:{generation}"), ruler_games)
+
+
+def draw_ruler_specs(rng: random.Random, games: int) -> list[RulerGameSpec]:
+    """`games` partidas contra o RandomPlayer: cada abertura sorteada de `rng` é jogada com o
+    campeão de brancas e de pretas."""
     specs: list[RulerGameSpec] = []
-    for _ in range(ruler_games // 2):
+    for _ in range(games // 2):
         opening_seed = rng.getrandbits(SEED_BITS)
         specs.append(RulerGameSpec(True, opening_seed))
         specs.append(RulerGameSpec(False, opening_seed))
@@ -218,16 +223,16 @@ def plot_ruler(csv_path: Path, plot_path: Path) -> None:
     figure.savefig(plot_path, dpi=120)
 
 
-def _format_number(value: float, decimals: int) -> str:
+def format_number(value: float, decimals: int) -> str:
     return f"{value:.{decimals}f}".replace(".", ",")
 
 
 def format_line(row: RulerRow) -> str:
-    points = _format_number(row.points, 0 if row.points.is_integer() else 1)
+    points = format_number(row.points, 0 if row.points.is_integer() else 1)
     return (
         f"Régua: {points} de {row.games} pontos ({row.points_pct:.0f}%) — "
         f"{row.wins} V, {row.draws} E, {row.losses} D; "
-        f"nota média {_format_number(row.avg_score_d5, 2)}"
+        f"nota média {format_number(row.avg_score_d5, 2)}"
     )
 
 

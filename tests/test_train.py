@@ -83,7 +83,7 @@ def test_resume_reuses_the_tournament_settings_of_the_run(
 ):
     main(["--generations", "1", "--seed", "9", "--out-dir", str(tmp_path), *TINY])
     run = only_run(tmp_path)
-    assert TrainingSettings.load(run.settings_path) == TrainingSettings(2, 10, 9, 2, 0, 10)
+    assert TrainingSettings.load(run.settings_path) == TrainingSettings(2, 10, 9, 2, 0, 10, 5, 8, 6)
 
     seen: list[tuple[int, int, int, int]] = []
     original = train_module.TournamentEvaluator
