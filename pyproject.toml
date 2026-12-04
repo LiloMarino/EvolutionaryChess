@@ -9,6 +9,9 @@ dependencies = [
     "neat-python",
 ]
 
+[project.scripts]
+evochess-match = "evochess.cli:main"
+
 [dependency-groups]
 dev = [
     "pytest",
