@@ -22,23 +22,27 @@ fica com as melhores.
   por dia, contra os milhares que uma geração pede. Este modo serve para medir e exibir o
   campeão; como sinal de treino, entra como ajuste fino depois do torneio.
 
-## Perguntas em aberto
+## As escolhas
 
-- **O que a rede decide.** Duas formas: a rede escolhe a jogada direto, ou a rede dá uma nota à
-  posição e uma busca curta (olhar 1 ou 2 lances à frente, minimax) escolhe a jogada de melhor
-  nota. A segunda é como os programas de xadrez funcionam e deixa para a rede só o julgamento
-  da posição.
-- **A entrada.** O tabuleiro tem 64 casas e 12 tipos de peça (6 de cada cor): 768 entradas de
-  0 ou 1, grande para o NEAT, que começa com redes pequenas. Alternativas: entradas resumidas
-  (material, mobilidade, segurança do rei) ou começar só com parte das ligações.
-- **A nota (fitness).** Torneio entre bots tem duas armadilhas conhecidas. Pedra-papel-tesoura:
-  A ganha de B, B de C e C de A, e ninguém é "o melhor". E a corrida sem régua: a população
-  melhora junto, e a nota relativa não mostra se o nível subiu. Saídas usuais: jogar também
-  contra campeões de gerações passadas (hall da fama) e medir o campeão de cada geração contra
-  um adversário fixo, como um motor de xadrez num nível limitado ou um jogador que joga ao acaso.
-- **O motor.** NEAT (estrutura e pesos), EvoX numa rede de forma fixa, ou os dois. Cada nota é
-  uma ou mais partidas inteiras, então o custo por avaliação é alto e a escolha depende de
-  quantas partidas por segundo o simulador aguenta.
+- **O que a rede decide.** Ela dá uma nota de -1 a +1 para uma posição. O bot testa cada jogada
+  legal e joga a de melhor nota.
+- **A entrada.** 64 números, um por casa, vistos do ponto de vista de quem escolhe a jogada.
+- **A nota da partida.** Xeque-mate vale 1, empate vale 0,5. Se a partida é cortada no limite de
+  lances, quem decide é o material no tabuleiro, com nota entre 0,1 e 0,9.
+- **O motor.** NEAT primeiro. O EvoX fica como experimento.
+- **As regras do xadrez.** Jogadas legais, xeque-mate e empates vêm da biblioteca
+  [python-chess](https://python-chess.readthedocs.io).
 
-As regras do xadrez (jogadas legais, xeque-mate, empates) vêm de uma biblioteca pronta, como a
-[python-chess](https://python-chess.readthedocs.io).
+O [DECISIONS.md](DECISIONS.md) guarda o porquê de cada escolha e as alternativas que ficaram como
+experimento. O [ROADMAP.md](ROADMAP.md) guarda o plano.
+
+## Como rodar
+
+```
+uv sync
+uv run evochess-match --seed 7
+```
+
+O comando joga uma partida entre dois bots aleatórios, imprime como ela terminou e a nota de cada
+lado, e grava o PGN (o formato de partida que qualquer programa de xadrez abre) em
+`runs/matches/`.
