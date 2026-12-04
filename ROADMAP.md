@@ -21,7 +21,6 @@
 | **N3** | — | Jogar contra o bot numa tela bonita | — | [F9](#f9), [F18](#f18), [F20](#f20) | — | — | — |
 | **N4** | — | Rever as partidas que os bots jogaram | — | [F3](#f3), [F14](#f14) | — | — | — |
 | **N5** | — | Saber qual modelagem faz o bot evoluir melhor | — | [F15](#f15), [F16](#f16), [F17](#f17) | — | — | — |
-| [**F2**](#f2) | Feature | Interface Player e RandomPlayer | M1 | — | Baixo | Excelente | ⏳ |
 | [**F3**](#f3) | Feature | Partida entre dois jogadores, com nota e PGN | M1 | — | Médio | Excelente | ⏳ |
 | [**F4**](#f4) | Docs | README aponta para as decisões | M1 | — | Baixo | Bom | ⏳ |
 | [**F5**](#f5) | Feature | NetworkPlayer | M2 | — | Médio | Excelente | ⏳ |
@@ -42,7 +41,7 @@
 | [**F20**](#f20) | Feature | Ajuste fino com partidas contra pessoas | — | — | — | — | 🔍 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (7 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (8 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -53,6 +52,7 @@
 | **D5** | — | Nota de cada partida: mate vale tudo, material decide a partida cortada | — | [F3](#f3), [F7](#f7) | — | — | ✅ |
 | **D6** | — | Motor: NEAT primeiro | — | [F7](#f7), [F17](#f17) | — | — | ✅ |
 | [**F1**](#f1) | Manutenção | Esqueleto do projeto Python | M1 | — | — | — | ✅ |
+| [**F2**](#f2) | Feature | Interface Player e RandomPlayer | M1 | — | — | — | ✅ |
 
 </details>
 
@@ -64,8 +64,9 @@
 
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [**F2**](#f2) | Feature | Interface Player e RandomPlayer | M1 · 2º | 17 | Baixo | Excelente | ⏳ |
+| [**F3**](#f3) | Feature | Partida entre dois jogadores, com nota e PGN | M1 · 3º | 12 | Médio | Excelente | ⏳ |
 | [**F4**](#f4) | Docs | README aponta para as decisões | M1 · 4º | 0 | Baixo | Bom | ⏳ |
+| [**F5**](#f5) | Feature | NetworkPlayer | M2 · 1º | 14 | Médio | Excelente | ⏳ |
 
 ---
 
@@ -77,12 +78,12 @@
 >
 > **Serve:** N4
 >
-> **Progresso:** 1/4 concluídos
+> **Progresso:** 2/4 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [**F1**](#f1) | Manutenção | Esqueleto do projeto Python | — | ✅ Concluído |
-| 2 | [**F2**](#f2) | Feature | Interface Player e RandomPlayer | [F1](#f1) | ⏳ Pendente |
+| 2 | [**F2**](#f2) | Feature | Interface Player e RandomPlayer | — | ✅ Concluído |
 | 3 | [**F3**](#f3) | Feature | Partida entre dois jogadores, com nota e PGN | [F2](#f2) | ⏳ Pendente |
 | 4 | [**F4**](#f4) | Docs | README aponta para as decisões | — | ⏳ Pendente |
 
@@ -142,7 +143,6 @@
 
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **F2** | Feature | Interface Player e RandomPlayer | N1 | D2 | M1 | [F1](#f1) | Baixo | Baixo | Alto | Excelente |
 | **F3** | Feature | Partida entre dois jogadores, com nota e PGN | N1, N4 | D1, D5 | M1 | [F2](#f2) | Médio | Baixo | Alto | Excelente |
 | **F4** | Docs | README aponta para as decisões | — | — | M1 | — | Baixo | Baixo | Baixo | Bom |
 | **F5** | Feature | NetworkPlayer | N1 | D3, D4 | M2 | [F2](#f2) | Médio | Médio | Alto | Excelente |
@@ -152,9 +152,6 @@
 | **F9** | Feature | HumanPlayer e tela web para jogar contra o bot | N3 | D2 | M3 | [F3](#f3), [F7](#f7) | Alto | Médio | Alto | Bom |
 | **F10** | Feature | Hall da fama no torneio | N1 | — | M4 | [F7](#f7) | Baixo | Médio | Médio | Bom |
 | **F11** | Feature | Liga de campeões com Elo | N2 | — | M4 | [F7](#f7), [F8](#f8) | Médio | Médio | Alto | Bom |
-
-<a id="f2"></a>
-**F2 — Interface Player e RandomPlayer.** Classe abstrata `Player` com `choose_move(board: chess.Board) -> chess.Move` e um `name` para o PGN (D2). `RandomPlayer` sorteia entre `board.legal_moves`, com semente opcional para reproduzir partidas. É o primeiro adversário fixo da régua (F8) e o oponente de teste da tela de jogo.
 
 <a id="f3"></a>
 **F3 — Partida entre dois jogadores, com nota e PGN.** `play_match(white, black, max_plies, opening_plies)` alterna `choose_move` até mate, empate pelas regras ou o limite de lances, e devolve o resultado (como terminou, diferença de material, nota de cada lado pela D5). As primeiras `opening_plies` jogadas (2–4) são sorteadas: dois bots determinísticos jogando do início fariam sempre a mesma partida, e a abertura variada torna cada partida diferente. Salva a partida em PGN com `chess.pgn.Game.from_board`, com os nomes dos jogadores e como ela terminou.
@@ -242,9 +239,13 @@
 | ID | Tipo | Resumo | Serve | D# | Marco |
 | --- | --- | --- | --- | --- | --- |
 | **F1** | Manutenção | Esqueleto do projeto Python | — | D1 | M1 |
+| **F2** | Feature | Interface Player e RandomPlayer | N1 | D2 | M1 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do projeto Python.** `pyproject.toml` com o pacote `evochess`, dependências `chess` (python-chess) e `neat-python`, `pytest` para testes e um `.gitignore` de Python. Estrutura inicial: `evochess/players/`, `evochess/match.py`, `evochess/training/`. Confere-se com `pytest` rodando um teste vazio e `python -c "import chess, neat"`. Serve de base para todos os outros itens (D1).
+
+<a id="f2"></a>
+**F2 — Interface Player e RandomPlayer.** Classe abstrata `Player` com `choose_move(board: chess.Board) -> chess.Move` e um `name` para o PGN (D2). `RandomPlayer` sorteia entre `board.legal_moves`, com semente opcional para reproduzir partidas. É o primeiro adversário fixo da régua (F8) e o oponente de teste da tela de jogo.
 
 ---
 
