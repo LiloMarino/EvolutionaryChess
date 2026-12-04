@@ -21,7 +21,6 @@
 | **N3** | — | Jogar contra o bot numa tela bonita | — | [F9](#f9), [F18](#f18), [F20](#f20) | — | — | — |
 | **N4** | — | Rever as partidas que os bots jogaram | — | [F3](#f3), [F14](#f14) | — | — | — |
 | **N5** | — | Saber qual modelagem faz o bot evoluir melhor | — | [F15](#f15), [F16](#f16), [F17](#f17) | — | — | — |
-| [**F9**](#f9) | Feature | HumanPlayer e tela web para jogar contra o bot | M3 | — | Alto | Bom | ⏳ |
 | [**F10**](#f10) | Feature | Hall da fama no torneio | M4 | — | Baixo | Bom | ⏳ |
 | [**F11**](#f11) | Feature | Liga de campeões com Elo | M4 | — | Médio | Bom | ⏳ |
 | [**F12**](#f12) | Feature | MaterialPlayer | — | — | Baixo | Bom | 💤 |
@@ -35,7 +34,7 @@
 | [**F20**](#f20) | Feature | Ajuste fino com partidas contra pessoas | — | — | — | — | 🔍 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (14 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (15 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -53,6 +52,7 @@
 | [**F6**](#f6) | Spike | Medir quantas partidas por segundo o simulador aguenta | M2 | — | — | — | ✅ |
 | [**F7**](#f7) | Feature | Treino por torneio com NEAT | M2 | — | — | — | ✅ |
 | [**F8**](#f8) | Feature | Régua: campeão de cada geração contra o RandomPlayer | M2 | — | — | — | ✅ |
+| [**F9**](#f9) | Feature | HumanPlayer e tela web para jogar contra o bot | M3 | — | — | — | ✅ |
 
 </details>
 
@@ -64,11 +64,11 @@
 
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [**F9**](#f9) | Feature | HumanPlayer e tela web para jogar contra o bot | M3 · 1º | 2 | Alto | Bom | ⏳ |
 | [**F10**](#f10) | Feature | Hall da fama no torneio | M4 · 1º | 0 | Baixo | Bom | ⏳ |
 | [**F11**](#f11) | Feature | Liga de campeões com Elo | M4 · 2º | 1 | Médio | Bom | ⏳ |
 | [**F15**](#f15) | Spike | Saída de 3–4 números: a rede aponta a jogada direto | — | 0 | — | — | 🔍 |
 | [**F17**](#f17) | Spike | EvoX numa rede de forma fixa | — | 0 | — | — | 🔍 |
+| [**F20**](#f20) | Feature | Ajuste fino com partidas contra pessoas | — | 0 | — | — | 🔍 |
 
 ---
 
@@ -110,11 +110,11 @@
 >
 > **Serve:** N3
 >
-> **Progresso:** 0/1 concluídos
+> **Progresso:** 1/1 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [**F9**](#f9) | Feature | HumanPlayer e tela web para jogar contra o bot | [F3](#f3), [F7](#f7) | ⏳ Pendente |
+| 1 | [**F9**](#f9) | Feature | HumanPlayer e tela web para jogar contra o bot | — | ✅ Concluído |
 
 ### M4 — Régua de verdade
 
@@ -145,12 +145,8 @@
 
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **F9** | Feature | HumanPlayer e tela web para jogar contra o bot | N3 | D2 | M3 | [F3](#f3), [F7](#f7) | Alto | Médio | Alto | Bom |
 | **F10** | Feature | Hall da fama no torneio | N1 | — | M4 | [F7](#f7) | Baixo | Médio | Médio | Bom |
 | **F11** | Feature | Liga de campeões com Elo | N2 | — | M4 | [F7](#f7), [F8](#f8) | Médio | Médio | Alto | Bom |
-
-<a id="f9"></a>
-**F9 — HumanPlayer e tela web para jogar contra o bot.** Um servidor Python (FastAPI) serve uma página com uma biblioteca de tabuleiro pronta: arrastar a peça, animação, último lance destacado, pontinhos nas casas legais, promoção com escolha da peça. Candidatas: chessground (a do lichess, licença GPL-3) ou cm-chessboard (MIT); peças de um conjunto livre (ex.: cburnett). O `HumanPlayer.choose_move` espera a jogada que chega do navegador (WebSocket), então a partida usa o mesmo laço da F3 (D2). Na tela: escolher a cor, escolher o adversário (campeão de qualquer geração salva pela F7, ou o RandomPlayer), botão de nova partida e de baixar o PGN.
 
 <a id="f10"></a>
 **F10 — Hall da fama no torneio.** Uma fração das partidas de cada bot (ex.: 25%) é contra campeões de gerações passadas, guardados pela F7. Protege contra dois problemas do torneio entre irmãos: o pedra-papel-tesoura (A ganha de B, B de C, C de A) e o esquecimento (a população perde uma habilidade que nenhum irmão atual testa). Configurável: fração e quantos campeões antigos sortear.
@@ -222,6 +218,7 @@
 | **F6** | Spike | Medir quantas partidas por segundo o simulador aguenta | N1 | — | M2 |
 | **F7** | Feature | Treino por torneio com NEAT | N1 | D5, D6 | M2 |
 | **F8** | Feature | Régua: campeão de cada geração contra o RandomPlayer | N2 | — | M2 |
+| **F9** | Feature | HumanPlayer e tela web para jogar contra o bot | N3 | D2 | M3 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do projeto Python.** `pyproject.toml` com o pacote `evochess`, dependências `chess` (python-chess) e `neat-python`, `pytest` para testes e um `.gitignore` de Python. Estrutura inicial: `evochess/players/`, `evochess/match.py`, `evochess/training/`. Confere-se com `pytest` rodando um teste vazio e `python -c "import chess, neat"`. Serve de base para todos os outros itens (D1).
@@ -249,6 +246,9 @@
 <a id="f8"></a>
 **F8 — Régua: campeão de cada geração contra o RandomPlayer.** Depois de cada geração, o campeão joga N partidas (ex.: 20, metade de cada cor) contra o RandomPlayer, fora da nota do torneio. Registra vitórias, empates e derrotas num CSV por geração e gera um gráfico (matplotlib) da porcentagem de pontos ao longo das gerações, sempre com o tamanho da amostra ("18 de 20", e não só "90%"). É a primeira resposta da N2; essa régua satura quando o campeão passa a vencer sempre, e a partir daí quem mede é a liga com Elo (F11).
 **Aceite:** o gráfico sai sozinho ao fim do treino e mostra uma geração por ponto.
+
+<a id="f9"></a>
+**F9 — HumanPlayer e tela web para jogar contra o bot.** `evochess-play` sobe um servidor FastAPI que serve uma página com o cm-chessboard (MIT, por CDN com versão fixa, sem build de JS): arrastar a peça, animação, último lance destacado, pontinhos nas casas legais e promoção com escolha da peça. O `HumanPlayer.choose_move` publica o estado e espera o lance que chega do navegador por WebSocket; a partida roda numa thread com o mesmo laço da F3 (D2), sem lances de abertura sorteados e sem limite de lances (`max_plies=None`). Na tela: escolher a cor e o adversário (o RandomPlayer ou o campeão de qualquer geração de uma execução da F7), nova partida e baixar o PGN no fim. O servidor só aceita execução e geração que estão na listagem de `--runs-dir`, nunca um caminho vindo do navegador.
 
 ---
 
