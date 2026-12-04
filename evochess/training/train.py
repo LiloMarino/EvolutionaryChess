@@ -13,6 +13,7 @@ from neat.math_util import mean
 from neat.reporting import BaseReporter
 
 from evochess.training.neat_setup import load_neat_config
+from evochess.training.ruler import RulerReporter, validate_ruler_games
 from evochess.training.run_dir import RunDir, TrainingSettings, save_champion
 from evochess.training.tournament import (
     TournamentEvaluator,
@@ -24,6 +25,7 @@ DEFAULT_GENERATIONS = 100
 DEFAULT_POPULATION = 200
 DEFAULT_GAMES_PER_BOT = 20
 DEFAULT_MAX_PLIES = 200
+DEFAULT_RULER_GAMES = 20
 CHECKPOINT_PREFIX = "checkpoint-"
 
 
@@ -105,6 +107,7 @@ def train(
     config = load_neat_config(run.config_path)
     settings = TrainingSettings.load(run.settings_path)
     validate_games_per_bot(settings.games_per_bot)
+    validate_ruler_games(settings.ruler_games)
     if resume_from is None:
         population = neat.Population(config, seed=settings.seed)
     else:
@@ -117,6 +120,8 @@ def train(
     population.add_reporter(ChampionReporter(run))
 
     with create_pool(config, workers, settings.max_plies) as pool:
+        # A régua joga no pool do torneio, por isso o reporter nasce com o pool aberto.
+        population.add_reporter(RulerReporter(run, pool, settings.ruler_games, settings.seed))
         evaluator = TournamentEvaluator(
             pool,
             workers,
@@ -155,6 +160,15 @@ def _parser() -> argparse.ArgumentParser:
         help=f"limite de lances (plies) por partida (padrão: {DEFAULT_MAX_PLIES})",
     )
     parser.add_argument(
+        "--ruler-games",
+        type=int,
+        default=None,
+        help=(
+            "partidas do campeão contra o RandomPlayer a cada geração, número par "
+            f"(padrão: {DEFAULT_RULER_GAMES})"
+        ),
+    )
+    parser.add_argument(
         "--workers",
         type=int,
         default=os.cpu_count() or 1,
@@ -182,14 +196,17 @@ def main(argv: Sequence[str] | None = None) -> None:
     resume: Path | None = args.resume
     if resume is None:
         games_per_bot = DEFAULT_GAMES_PER_BOT if args.games_per_bot is None else args.games_per_bot
+        ruler_games = DEFAULT_RULER_GAMES if args.ruler_games is None else args.ruler_games
         try:
             validate_games_per_bot(games_per_bot)
+            validate_ruler_games(ruler_games)
         except ValueError as error:
             parser.error(str(error))
         settings = TrainingSettings(
             games_per_bot=games_per_bot,
             max_plies=DEFAULT_MAX_PLIES if args.max_plies is None else args.max_plies,
             seed=random.SystemRandom().randrange(2**32) if args.seed is None else args.seed,
+            ruler_games=ruler_games,
         )
         run = create_run(args.out_dir, args.population or DEFAULT_POPULATION, settings)
     else:
@@ -199,6 +216,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             "--games-per-bot": args.games_per_bot,
             "--max-plies": args.max_plies,
             "--seed": args.seed,
+            "--ruler-games": args.ruler_games,
         }
         for flag, value in fixed.items():
             if value is not None:

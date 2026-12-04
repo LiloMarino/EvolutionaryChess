@@ -36,9 +36,14 @@ class PairOutcome:
     second_total: float
 
 
+def validate_even_games(name: str, count: int) -> None:
+    """Contagem de partidas que se divide meio a meio entre as cores: par e pelo menos 2."""
+    if count < 2 or count % 2 != 0:
+        raise ValueError(f"{name} deve ser par e pelo menos 2, recebido {count}")
+
+
 def validate_games_per_bot(games_per_bot: int) -> None:
-    if games_per_bot < 2 or games_per_bot % 2 != 0:
-        raise ValueError(f"games_per_bot deve ser par e pelo menos 2, recebido {games_per_bot}")
+    validate_even_games("games_per_bot", games_per_bot)
 
 
 def make_pairs(ids: Sequence[int], games_per_bot: int, rng: random.Random) -> list[Pair]:
@@ -108,21 +113,33 @@ def play_pair(
     return pair_outcome(play(white=0, black=1), play(white=1, black=0))
 
 
-# Estado de cada processo worker, montado uma vez por `_init_worker`.
-_worker_config: neat.Config | None = None
-_worker_max_plies = 0
+@dataclass(frozen=True)
+class WorkerContext:
+    """O que cada processo worker recebe uma vez: o config das redes e o limite de lances."""
+
+    config: neat.Config
+    max_plies: int
+
+
+# Estado deste processo worker, montado uma vez por `_init_worker`.
+_worker_context: WorkerContext | None = None
 
 
 def _init_worker(config: neat.Config, max_plies: int) -> None:
-    global _worker_config, _worker_max_plies
-    _worker_config = config
-    _worker_max_plies = max_plies
+    global _worker_context
+    _worker_context = WorkerContext(config, max_plies)
+
+
+def worker_context() -> WorkerContext:
+    """Contexto do worker atual; tarefas enviadas ao pool do treino o leem daqui."""
+    assert _worker_context is not None
+    return _worker_context
 
 
 def _play_pair_task(task: tuple[neat.DefaultGenome, neat.DefaultGenome, int]) -> PairOutcome:
-    assert _worker_config is not None
     first, second, seed = task
-    return play_pair(first, second, seed, _worker_config, _worker_max_plies)
+    context = worker_context()
+    return play_pair(first, second, seed, context.config, context.max_plies)
 
 
 @contextmanager

@@ -15,7 +15,18 @@ from evochess.training.run_dir import (
 )
 from evochess.training.train import main
 
-TINY = ["--population", "4", "--games-per-bot", "2", "--max-plies", "10", "--workers", "1"]
+TINY = [
+    "--population",
+    "4",
+    "--games-per-bot",
+    "2",
+    "--max-plies",
+    "10",
+    "--workers",
+    "1",
+    "--ruler-games",
+    "2",
+]
 
 
 def only_run(out_dir: Path) -> RunDir:
@@ -70,7 +81,7 @@ def test_resume_reuses_the_tournament_settings_of_the_run(
 ):
     main(["--generations", "1", "--seed", "9", "--out-dir", str(tmp_path), *TINY])
     run = only_run(tmp_path)
-    assert TrainingSettings.load(run.settings_path) == TrainingSettings(2, 10, 9)
+    assert TrainingSettings.load(run.settings_path) == TrainingSettings(2, 10, 9, 2)
 
     seen: list[tuple[int, int]] = []
     original = train_module.TournamentEvaluator
@@ -89,7 +100,13 @@ def test_resume_reuses_the_tournament_settings_of_the_run(
 
 @pytest.mark.parametrize(
     "flag",
-    [["--games-per-bot", "2"], ["--max-plies", "10"], ["--seed", "1"], ["--population", "4"]],
+    [
+        ["--games-per-bot", "2"],
+        ["--max-plies", "10"],
+        ["--seed", "1"],
+        ["--population", "4"],
+        ["--ruler-games", "2"],
+    ],
 )
 def test_tournament_flags_are_rejected_with_resume(tmp_path: Path, flag: list[str]):
     main(["--generations", "1", "--seed", "3", "--out-dir", str(tmp_path), *TINY])

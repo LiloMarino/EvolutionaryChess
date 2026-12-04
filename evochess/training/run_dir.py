@@ -12,13 +12,15 @@ from evochess.training.neat_setup import create_network, load_neat_config
 
 CONFIG_NAME = "neat_config.ini"
 SETTINGS_NAME = "training.json"
+RULER_CSV_NAME = "ruler.csv"
+RULER_PLOT_NAME = "ruler.png"
 CHECKPOINTS_DIR = "checkpoints"
 CHAMPIONS_DIR = "champions"
 
 
 @dataclass(frozen=True)
 class RunDir:
-    """`<out-dir>/<timestamp>/`: config usado, checkpoints e um campeão por geração."""
+    """`<out-dir>/<timestamp>/`: config usado, checkpoints, um campeão por geração e a régua."""
 
     root: Path
 
@@ -29,6 +31,14 @@ class RunDir:
     @property
     def settings_path(self) -> Path:
         return self.root / SETTINGS_NAME
+
+    @property
+    def ruler_csv_path(self) -> Path:
+        return self.root / RULER_CSV_NAME
+
+    @property
+    def ruler_plot_path(self) -> Path:
+        return self.root / RULER_PLOT_NAME
 
     @property
     def checkpoints_dir(self) -> Path:
@@ -49,6 +59,7 @@ class TrainingSettings:
     games_per_bot: int
     max_plies: int
     seed: int
+    ruler_games: int
 
     def save(self, path: Path) -> None:
         path.write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")

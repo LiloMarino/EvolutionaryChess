@@ -1,0 +1,266 @@
+"""Régua: o campeão de cada geração joga contra o RandomPlayer, fora da nota do torneio."""
+
+import csv
+import random
+from dataclasses import astuple, dataclass, fields
+from multiprocessing.pool import Pool
+from pathlib import Path
+
+import neat
+from matplotlib.figure import Figure
+from matplotlib.ticker import MaxNLocator
+from neat.reporting import BaseReporter
+
+from evochess.match import MatchResult, Termination, play_match
+from evochess.players import NetworkPlayer, RandomPlayer
+from evochess.training.neat_setup import create_network
+from evochess.training.run_dir import RunDir
+from evochess.training.tournament import (
+    SEED_BITS,
+    validate_even_games,
+    worker_context,
+)
+
+POINTS_CURVE_LABEL = "% de pontos (só mate vence)"
+SCORE_CURVE_LABEL = "Nota média da partida (cortada: decide o material)"
+CHANCE_LABEL = "50% = igual ao acaso"
+PERCENT = 100
+
+
+def validate_ruler_games(ruler_games: int) -> None:
+    validate_even_games("ruler_games", ruler_games)
+
+
+@dataclass(frozen=True)
+class RulerGameSpec:
+    """Uma partida da régua: a cor do campeão e a seed da abertura e dos jogadores."""
+
+    champion_is_white: bool
+    seed: int
+
+
+@dataclass(frozen=True)
+class RulerGame:
+    """O que a régua guarda de uma partida, já do ponto de vista do campeão."""
+
+    champion_is_white: bool
+    termination: Termination
+    # Material do campeão menos o do Random no fim da partida.
+    champion_material_diff: int
+    champion_score: float
+
+    @staticmethod
+    def from_match(result: MatchResult, champion_is_white: bool) -> "RulerGame":
+        sign = 1 if champion_is_white else -1
+        return RulerGame(
+            champion_is_white=champion_is_white,
+            termination=result.termination,
+            champion_material_diff=sign * result.material_diff,
+            champion_score=result.white_score if champion_is_white else result.black_score,
+        )
+
+
+@dataclass(frozen=True)
+class RulerRow:
+    """Uma linha do `ruler.csv`: a régua de uma geração. `points_pct` vai de 0 a 100 e
+    `avg_score_d5` é a nota média de 0 a 1."""
+
+    generation: int
+    games: int
+    wins: int
+    draws: int
+    losses: int
+    cutoff_ahead: int
+    cutoff_even: int
+    cutoff_behind: int
+    points: float
+    points_pct: float
+    avg_score_d5: float
+
+
+CSV_COLUMNS = [field.name for field in fields(RulerRow)]
+
+
+def make_ruler_schedule(ruler_games: int, seed: int, generation: int) -> list[RulerGameSpec]:
+    """As partidas da geração: cada abertura sorteada é jogada com o campeão de brancas e de
+    pretas. As seeds derivam da seed da execução e da geração."""
+    validate_ruler_games(ruler_games)
+    rng = random.Random(f"{seed}:ruler:{generation}")
+    specs: list[RulerGameSpec] = []
+    for _ in range(ruler_games // 2):
+        opening_seed = rng.getrandbits(SEED_BITS)
+        specs.append(RulerGameSpec(True, opening_seed))
+        specs.append(RulerGameSpec(False, opening_seed))
+    return specs
+
+
+def aggregate(generation: int, games: list[RulerGame]) -> RulerRow:
+    """Conta a régua de uma geração.
+
+    Vitória e derrota são só xeque-mate (dado e levado pelo campeão); empate é toda partida
+    sem mate, inclusive as cortadas no limite, que também entram em uma das três colunas de
+    material. A nota D5 é a média da nota do lado do campeão.
+    """
+    wins = losses = cutoff_ahead = cutoff_even = cutoff_behind = 0
+    for game in games:
+        if game.termination is Termination.CHECKMATE:
+            if game.champion_score == 1.0:
+                wins += 1
+            else:
+                losses += 1
+        elif game.termination is Termination.PLY_LIMIT:
+            if game.champion_material_diff > 0:
+                cutoff_ahead += 1
+            elif game.champion_material_diff == 0:
+                cutoff_even += 1
+            else:
+                cutoff_behind += 1
+    total = len(games)
+    draws = total - wins - losses
+    points = wins + 0.5 * draws
+    return RulerRow(
+        generation=generation,
+        games=total,
+        wins=wins,
+        draws=draws,
+        losses=losses,
+        cutoff_ahead=cutoff_ahead,
+        cutoff_even=cutoff_even,
+        cutoff_behind=cutoff_behind,
+        points=points,
+        points_pct=PERCENT * points / total,
+        avg_score_d5=sum(game.champion_score for game in games) / total,
+    )
+
+
+def play_ruler_game(
+    genome: neat.DefaultGenome,
+    spec: RulerGameSpec,
+    config: neat.Config,
+    max_plies: int,
+) -> RulerGame:
+    """Joga uma partida da régua; jogadores e abertura derivam de `spec.seed`."""
+    champion = NetworkPlayer(create_network(genome, config), name="Campeão", seed=spec.seed + 1)
+    opponent = RandomPlayer(seed=spec.seed + 2)
+    white, black = (champion, opponent) if spec.champion_is_white else (opponent, champion)
+    result = play_match(white, black, max_plies=max_plies, seed=spec.seed)
+    return RulerGame.from_match(result, spec.champion_is_white)
+
+
+def _play_ruler_task(task: tuple[neat.DefaultGenome, RulerGameSpec]) -> RulerGame:
+    genome, spec = task
+    context = worker_context()
+    return play_ruler_game(genome, spec, context.config, context.max_plies)
+
+
+def append_row(row: RulerRow, path: Path) -> None:
+    """Acrescenta a linha ao CSV; o cabeçalho entra junto com a primeira linha do arquivo."""
+    is_new = not path.exists()
+    with path.open("a", newline="", encoding="utf-8") as file:
+        writer = csv.writer(file)
+        if is_new:
+            writer.writerow(CSV_COLUMNS)
+        writer.writerow(astuple(row))
+
+
+def read_rows(path: Path) -> list[RulerRow]:
+    with path.open(newline="", encoding="utf-8") as file:
+        return [
+            RulerRow(
+                generation=int(record["generation"]),
+                games=int(record["games"]),
+                wins=int(record["wins"]),
+                draws=int(record["draws"]),
+                losses=int(record["losses"]),
+                cutoff_ahead=int(record["cutoff_ahead"]),
+                cutoff_even=int(record["cutoff_even"]),
+                cutoff_behind=int(record["cutoff_behind"]),
+                points=float(record["points"]),
+                points_pct=float(record["points_pct"]),
+                avg_score_d5=float(record["avg_score_d5"]),
+            )
+            for record in csv.DictReader(file)
+        ]
+
+
+def plot_ruler(csv_path: Path, plot_path: Path) -> None:
+    """Gráfico com uma geração por ponto, lendo o CSV inteiro."""
+    rows = read_rows(csv_path)
+    games = rows[-1].games
+    generations = [row.generation for row in rows]
+
+    figure = Figure(figsize=(9, 5), layout="constrained")
+    axes = figure.subplots()
+    axes.plot(
+        generations,
+        [row.points_pct for row in rows],
+        marker="o",
+        color="#1f77b4",
+        label=POINTS_CURVE_LABEL,
+    )
+    axes.plot(
+        generations,
+        [PERCENT * row.avg_score_d5 for row in rows],
+        marker="s",
+        color="#d95f02",
+        label=SCORE_CURVE_LABEL,
+    )
+    axes.axhline(50, color="gray", linestyle="--", linewidth=1, label=CHANCE_LABEL)
+    axes.set_ylim(0, PERCENT)
+    axes.xaxis.set_major_locator(MaxNLocator(integer=True))
+    axes.set_xlabel("Geração")
+    axes.set_ylabel(f"% (de {games} partidas por geração)")
+    axes.set_title(
+        f"Campeão de cada geração contra o RandomPlayer (de {games} partidas por geração)"
+    )
+    axes.grid(alpha=0.3)
+    axes.legend(loc="lower right")
+    figure.savefig(plot_path, dpi=120)
+
+
+def _format_number(value: float, decimals: int) -> str:
+    return f"{value:.{decimals}f}".replace(".", ",")
+
+
+def format_line(row: RulerRow) -> str:
+    points = _format_number(row.points, 0 if row.points.is_integer() else 1)
+    return (
+        f"Régua: {points} de {row.games} pontos ({row.points_pct:.0f}%) — "
+        f"{row.wins} V, {row.draws} E, {row.losses} D; "
+        f"nota média {_format_number(row.avg_score_d5, 2)}"
+    )
+
+
+class RulerReporter(BaseReporter):
+    """Depois de cada geração, joga a régua do campeão dela no pool do torneio e grava CSV e
+    gráfico. Registrado depois do reporter de progresso, a linha da régua vem depois da do
+    torneio."""
+
+    def __init__(self, run: RunDir, pool: Pool, ruler_games: int, seed: int) -> None:
+        validate_ruler_games(ruler_games)
+        self._run = run
+        self._pool = pool
+        self._ruler_games = ruler_games
+        self._seed = seed
+        self._generation = 0
+
+    def __getstate__(self) -> dict[str, object]:
+        # O checkpoint serializa o conjunto de reporters; o pool vive só nesta execução.
+        return {**self.__dict__, "_pool": None}
+
+    def start_generation(self, generation: int) -> None:
+        self._generation = generation
+
+    def post_evaluate(
+        self,
+        config: neat.Config,
+        population: dict[int, neat.DefaultGenome],
+        species: neat.DefaultSpeciesSet,
+        best_genome: neat.DefaultGenome,
+    ) -> None:
+        specs = make_ruler_schedule(self._ruler_games, self._seed, self._generation)
+        games = self._pool.map(_play_ruler_task, [(best_genome, spec) for spec in specs])
+        row = aggregate(self._generation, games)
+        append_row(row, self._run.ruler_csv_path)
+        plot_ruler(self._run.ruler_csv_path, self._run.ruler_plot_path)
+        print(format_line(row), flush=True)
