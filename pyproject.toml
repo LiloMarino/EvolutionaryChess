@@ -12,6 +12,7 @@ dependencies = [
 [project.scripts]
 evochess-match = "evochess.cli:main"
 evochess-bench = "evochess.benchmark:main"
+evochess-train = "evochess.training.train:main"
 
 [dependency-groups]
 dev = [
