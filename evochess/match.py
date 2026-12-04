@@ -1,0 +1,1 @@
+"""Partida entre dois jogadores."""
