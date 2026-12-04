@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Jogar contra o bot</title>
+    <!-- Estilos do tabuleiro (cm-chessboard 8.15.8) -->
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/cm-chessboard@8.15.8/assets/chessboard.css"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/cm-chessboard@8.15.8/assets/extensions/markers/markers.css"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/cm-chessboard@8.15.8/assets/extensions/promotion-dialog/promotion-dialog.css"
+    />
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Jogar contra o bot</h1>
+
+      <!-- Configuração da partida -->
+      <form id="setup">
+        <label>
+          Sua cor
+          <select id="color">
+            <option value="white">Brancas</option>
+            <option value="black">Pretas</option>
+          </select>
+        </label>
+        <label>
+          Adversário
+          <select id="opponent-kind">
+            <option value="random">RandomPlayer</option>
+            <option value="champion">Campeão de uma execução</option>
+          </select>
+        </label>
+        <label id="run-field" hidden>
+          Execução
+          <select id="run"></select>
+        </label>
+        <label id="generation-field" hidden>
+          Geração
+          <select id="generation"></select>
+        </label>
+        <button type="submit" id="new-game">Nova partida</button>
+      </form>
+
+      <!-- Status da partida -->
+      <p id="status" role="status">Conectando...</p>
+
+      <!-- Tabuleiro -->
+      <div id="board"></div>
+
+      <!-- Resultado -->
+      <button type="button" id="download-pgn" disabled>Baixar PGN</button>
+    </main>
+    <script type="module" src="/static/app.js"></script>
+  </body>
+</html>

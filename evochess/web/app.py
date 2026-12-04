@@ -1,0 +1,139 @@
+import asyncio
+from collections.abc import Callable
+from pathlib import Path
+from typing import Annotated, Literal
+
+import chess
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field, StrictInt, TypeAdapter, ValidationError
+
+from evochess.players import Player, RandomPlayer
+from evochess.players.human_player import Message
+from evochess.training.run_dir import RunDir, list_champion_runs, load_champion_player
+from evochess.web.game import GameSession
+
+STATIC_DIR = Path(__file__).parent / "static"
+
+
+class RandomOpponent(BaseModel):
+    kind: Literal["random"]
+
+
+class ChampionOpponent(BaseModel):
+    kind: Literal["champion"]
+    run: str
+    generation: StrictInt
+
+
+class NewGame(BaseModel):
+    type: Literal["new"]
+    color: Literal["white", "black"]
+    opponent: Annotated[RandomOpponent | ChampionOpponent, Field(discriminator="kind")]
+
+
+class MoveMessage(BaseModel):
+    type: Literal["move"]
+    uci: str
+
+
+ClientMessage = TypeAdapter(Annotated[NewGame | MoveMessage, Field(discriminator="type")])
+
+
+class OpponentError(Exception):
+    """Adversário pedido fora da listagem de `runs_dir` ou que não carrega."""
+
+
+def create_app(
+    runs_dir: Path,
+    create_random_player: Callable[[], Player] = RandomPlayer,
+    load_champion: Callable[[Path], Player] = load_champion_player,
+) -> FastAPI:
+    """App da tela de jogo; os adversários vêm de `runs_dir` (campeões) ou do RandomPlayer."""
+    app = FastAPI()
+
+    def build_opponent(choice: RandomOpponent | ChampionOpponent) -> Player:
+        if isinstance(choice, RandomOpponent):
+            return create_random_player()
+        # O caminho do campeão nasce do nome e da geração que a listagem confirma: o
+        # arquivo é carregado com pickle, que executa código.
+        run = next((run for run in list_champion_runs(runs_dir) if run.name == choice.run), None)
+        if run is None or choice.generation not in run.generations:
+            raise OpponentError("Adversário desconhecido.")
+        path = RunDir(runs_dir / run.name).champion_path(choice.generation)
+        try:
+            return load_champion(path)
+        except Exception as error:
+            raise OpponentError("Não foi possível carregar o campeão.") from error
+
+    @app.get("/")
+    def index() -> FileResponse:
+        return FileResponse(STATIC_DIR / "index.html")
+
+    @app.get("/api/opponents")
+    def opponents() -> dict[str, object]:
+        return {
+            "random": {"name": "RandomPlayer"},
+            "runs": [
+                {"name": run.name, "generations": list(run.generations)}
+                for run in list_champion_runs(runs_dir)
+            ],
+        }
+
+    @app.websocket("/ws/game")
+    async def game(websocket: WebSocket) -> None:
+        await websocket.accept()
+        loop = asyncio.get_running_loop()
+        outbox: asyncio.Queue[tuple[GameSession | None, Message]] = asyncio.Queue()
+        current: GameSession | None = None
+        tasks: set[asyncio.Task[None]] = set()
+
+        # Um único escritor mantém a ordem das mensagens; as de uma partida já
+        # substituída são descartadas.
+        async def forward() -> None:
+            while True:
+                session, message = await outbox.get()
+                if session is None or session is current:
+                    await websocket.send_json(message)
+
+        def reply(message: Message) -> None:
+            outbox.put_nowait((None, message))
+
+        forwarder = asyncio.create_task(forward())
+        try:
+            while True:
+                try:
+                    received = ClientMessage.validate_json(await websocket.receive_text())
+                except ValidationError:
+                    reply({"type": "error", "message": "Mensagem inválida."})
+                    continue
+                if isinstance(received, MoveMessage):
+                    if current is None:
+                        reply({"type": "error", "message": "Nenhuma partida em andamento."})
+                    else:
+                        current.submit(received.uci)
+                    continue
+                try:
+                    opponent = build_opponent(received.opponent)
+                except OpponentError as error:
+                    reply({"type": "error", "message": str(error)})
+                    continue
+                if current is not None:
+                    current.abandon()
+                human_color = chess.WHITE if received.color == "white" else chess.BLACK
+                current = GameSession(loop, outbox, human_color, opponent)
+                task = current.start()
+                tasks.add(task)
+                task.add_done_callback(tasks.discard)
+        except WebSocketDisconnect:
+            pass
+        finally:
+            forwarder.cancel()
+            if current is not None:
+                current.abandon()
+            # Ao sair, nenhuma thread de partida fica presa esperando o lance.
+            await asyncio.gather(*tasks)
+
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+    return app

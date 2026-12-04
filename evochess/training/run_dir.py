@@ -2,6 +2,7 @@
 
 import json
 import pickle
+import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -50,6 +51,39 @@ class RunDir:
 
     def champion_path(self, generation: int) -> Path:
         return self.champions_dir / f"gen-{generation:04d}.pkl"
+
+
+@dataclass(frozen=True)
+class RunChampions:
+    """Execução com campeões salvos: o nome da pasta e as gerações que têm campeão."""
+
+    name: str
+    generations: tuple[int, ...]
+
+
+CHAMPION_FILE = re.compile(r"gen-(\d+)\.pkl")
+
+
+def list_champion_runs(runs_dir: Path) -> list[RunChampions]:
+    """Execuções de `runs_dir` com `neat_config.ini` e ao menos um campeão, da mais nova para a
+    mais velha (o nome da pasta é o timestamp da criação)."""
+    if not runs_dir.is_dir():
+        return []
+    runs: list[RunChampions] = []
+    for root in runs_dir.iterdir():
+        run = RunDir(root)
+        if not run.config_path.is_file() or not run.champions_dir.is_dir():
+            continue
+        generations = sorted(
+            int(match.group(1))
+            for path in run.champions_dir.iterdir()
+            if (match := CHAMPION_FILE.fullmatch(path.name))
+            and run.champion_path(int(match.group(1))).name == path.name
+            and path.is_file()
+        )
+        if generations:
+            runs.append(RunChampions(root.name, tuple(generations)))
+    return sorted(runs, key=lambda run: run.name, reverse=True)
 
 
 @dataclass(frozen=True)

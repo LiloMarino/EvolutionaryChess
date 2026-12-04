@@ -94,7 +94,7 @@ def _pgn_result(termination: Termination, board: chess.Board) -> str:
     return "1/2-1/2"
 
 
-def _cutoff_comment(max_plies: int, diff: int, white_score: float, black_score: float) -> str:
+def _cutoff_comment(plies: int, diff: int, white_score: float, black_score: float) -> str:
     if diff > 0:
         material = f"material +{diff} para as brancas"
     elif diff < 0:
@@ -102,7 +102,7 @@ def _cutoff_comment(max_plies: int, diff: int, white_score: float, black_score: 
     else:
         material = "material igual"
     return (
-        f"Cortada no limite de {max_plies} plies; {material}; "
+        f"Cortada no limite de {plies} plies; {material}; "
         f"nota {white_score:.2f} × {black_score:.2f}"
     )
 
@@ -110,12 +110,14 @@ def _cutoff_comment(max_plies: int, diff: int, white_score: float, black_score: 
 def play_match(
     white: Player,
     black: Player,
-    max_plies: int = 200,
+    max_plies: int | None = 200,
     opening_plies: int = 4,
     seed: int | None = None,
     board: chess.Board | None = None,
 ) -> MatchResult:
-    """Joga uma partida; `board` é a posição inicial (padrão: a inicial do xadrez)."""
+    """Joga uma partida; `board` é a posição inicial (padrão: a inicial do xadrez).
+
+    `max_plies=None` não limita os lances: a partida só termina pelas regras."""
     # A partida começa na posição recebida: o PGN guarda só os lances jogados aqui.
     board = chess.Board() if board is None else board.copy(stack=False)
     opening_rng = random.Random(seed)
@@ -123,7 +125,7 @@ def play_match(
 
     termination = Termination.PLY_LIMIT
     plies = 0
-    while plies < max_plies:
+    while max_plies is None or plies < max_plies:
         if plies < opening_plies:
             move = opening_rng.choice(list(board.legal_moves))
         else:
@@ -153,7 +155,7 @@ def play_match(
 
     if termination is Termination.PLY_LIMIT:
         game.headers["Termination"] = "unterminated"
-        game.end().comment = _cutoff_comment(max_plies, diff, white_score, black_score)
+        game.end().comment = _cutoff_comment(plies, diff, white_score, black_score)
 
     return MatchResult(
         termination=termination,

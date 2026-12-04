@@ -36,7 +36,7 @@ class ScriptedPlayer(Player):
         return chess.Move.from_uci(next(self._moves))
 
 
-def play_script(moves: list[str], max_plies: int = 200) -> MatchResult:
+def play_script(moves: list[str], max_plies: int | None = 200) -> MatchResult:
     white = ScriptedPlayer(moves[0::2], name="White")
     black = ScriptedPlayer(moves[1::2], name="Black")
     return play_match(white, black, max_plies=max_plies, opening_plies=0)
@@ -77,6 +77,20 @@ def test_checkmate_by_black() -> None:
 def test_checkmate_on_last_allowed_ply_counts_as_checkmate() -> None:
     result = play_script(FOOLS_MATE, max_plies=4)
     assert result.termination is Termination.CHECKMATE
+
+
+def test_no_ply_limit_ends_only_by_the_rules() -> None:
+    result = play_script(SCHOLARS_MATE, max_plies=None)
+    assert result.termination is Termination.CHECKMATE
+    assert result.plies == 7
+    assert result.game.headers["Result"] == "1-0"
+    assert "Termination" not in result.game.headers
+
+
+def test_random_match_without_limit_ends_by_a_rule() -> None:
+    result = play_match(RandomPlayer(seed=1), RandomPlayer(seed=2), max_plies=None, seed=3)
+    assert result.termination is not Termination.PLY_LIMIT
+    assert result.game.headers["Result"] != "*"
 
 
 def test_stalemate_is_a_draw() -> None:

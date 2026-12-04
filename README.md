@@ -46,3 +46,17 @@ uv run evochess-match --seed 7
 O comando joga uma partida entre dois bots aleatórios, imprime como ela terminou e a nota de cada
 lado, e grava o PGN (o formato de partida que qualquer programa de xadrez abre) em
 `runs/matches/`.
+
+## Jogar contra o bot
+
+```
+uv run evochess-play
+```
+
+O comando sobe um servidor local e imprime o endereço (por padrão http://127.0.0.1:8000). A tela
+deixa escolher a cor, o adversário (o RandomPlayer ou um campeão de qualquer geração salva nas
+execuções de `runs/`, ajustável com `--runs-dir`) e começar uma nova partida: as peças se arrastam
+no tabuleiro, as casas legais aparecem ao pegar uma peça e a promoção pergunta a peça. Ao fim da
+partida, o botão "Baixar PGN" grava a partida. O tabuleiro é o
+[cm-chessboard](https://github.com/shaack/cm-chessboard), carregado de um CDN: a tela precisa de
+internet.
