@@ -21,7 +21,6 @@
 | **N3** | — | Jogar contra o bot numa tela bonita | — | [F9](#f9), [F18](#f18), [F20](#f20) | — | — | — |
 | **N4** | — | Rever as partidas que os bots jogaram | — | [F3](#f3), [F14](#f14) | — | — | — |
 | **N5** | — | Saber qual modelagem faz o bot evoluir melhor | — | [F15](#f15), [F16](#f16), [F17](#f17) | — | — | — |
-| [**F11**](#f11) | Feature | Liga de campeões com Elo | M4 | — | Médio | Bom | ⏳ |
 | [**F12**](#f12) | Feature | MaterialPlayer | — | — | Baixo | Bom | 💤 |
 | [**F13**](#f13) | Feature | StockfishPlayer com força limitada | — | — | Médio | Médio | 💤 |
 | [**F14**](#f14) | Feature | Rever partidas na tela web | — | — | Médio | Médio | 💤 |
@@ -33,7 +32,7 @@
 | [**F20**](#f20) | Feature | Ajuste fino com partidas contra pessoas | — | — | — | — | 🔍 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (16 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (17 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -53,6 +52,7 @@
 | [**F8**](#f8) | Feature | Régua: campeão de cada geração contra o RandomPlayer | M2 | — | — | — | ✅ |
 | [**F9**](#f9) | Feature | HumanPlayer e tela web para jogar contra o bot | M3 | — | — | — | ✅ |
 | [**F10**](#f10) | Feature | Hall da fama no torneio | M4 | — | — | — | ✅ |
+| [**F11**](#f11) | Feature | Liga de campeões com Elo | M4 | — | — | — | ✅ |
 
 </details>
 
@@ -64,7 +64,6 @@
 
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [**F11**](#f11) | Feature | Liga de campeões com Elo | M4 · 2º | 1 | Médio | Bom | ⏳ |
 | [**F15**](#f15) | Spike | Saída de 3–4 números: a rede aponta a jogada direto | — | 0 | — | — | 🔍 |
 | [**F17**](#f17) | Spike | EvoX numa rede de forma fixa | — | 0 | — | — | 🔍 |
 | [**F20**](#f20) | Feature | Ajuste fino com partidas contra pessoas | — | 0 | — | — | 🔍 |
@@ -121,12 +120,12 @@
 >
 > **Serve:** N1, N2
 >
-> **Progresso:** 1/2 concluídos
+> **Progresso:** 2/2 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [**F10**](#f10) | Feature | Hall da fama no torneio | — | ✅ Concluído |
-| 2 | [**F11**](#f11) | Feature | Liga de campeões com Elo | [F7](#f7), [F8](#f8) | ⏳ Pendente |
+| 2 | [**F11**](#f11) | Feature | Liga de campeões com Elo | — | ✅ Concluído |
 
 ### Sem marco
 
@@ -142,12 +141,7 @@
 
 ## ⏳ Pendente
 
-| ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **F11** | Feature | Liga de campeões com Elo | N2 | — | M4 | [F7](#f7), [F8](#f8) | Médio | Médio | Alto | Bom |
-
-<a id="f11"></a>
-**F11 — Liga de campeões com Elo.** Elo é um número de força em que a diferença entre dois jogadores prevê o placar: com 200 pontos de diferença, o mais forte faz cerca de 76% dos pontos; com 400, cerca de 91%; com 0, 50%. O número sozinho não diz nada, só a diferença, então precisa de uma âncora: o RandomPlayer vale 0. A cada G gerações, o campeão novo joga partidas contra uma amostra dos campeões anteriores e contra o RandomPlayer, e os ratings de todos são recalculados com essas partidas. O gráfico mostra o Elo do campeão por geração: se a curva sobe, o campeão novo vence os antigos, mesmo depois que a régua da F8 saturou.
+> Nenhum item neste status.
 
 ---
 
@@ -215,6 +209,7 @@
 | **F8** | Feature | Régua: campeão de cada geração contra o RandomPlayer | N2 | — | M2 |
 | **F9** | Feature | HumanPlayer e tela web para jogar contra o bot | N3 | D2 | M3 |
 | **F10** | Feature | Hall da fama no torneio | N1 | — | M4 |
+| **F11** | Feature | Liga de campeões com Elo | N2 | — | M4 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do projeto Python.** `pyproject.toml` com o pacote `evochess`, dependências `chess` (python-chess) e `neat-python`, `pytest` para testes e um `.gitignore` de Python. Estrutura inicial: `evochess/players/`, `evochess/match.py`, `evochess/training/`. Confere-se com `pytest` rodando um teste vazio e `python -c "import chess, neat"`. Serve de base para todos os outros itens (D1).
@@ -248,6 +243,9 @@
 
 <a id="f10"></a>
 **F10 — Hall da fama no torneio.** Parte das partidas de cada bot, por geração, é contra campeões de gerações passadas, guardados pela F7. Protege contra dois problemas do torneio entre irmãos: o pedra-papel-tesoura (A ganha de B, B de C, C de A) e o esquecimento (a população perde uma habilidade que nenhum irmão atual testa). Configurável por contagem par: `--hall-games` (padrão 4 das 20 partidas, sempre menor que `--games-per-bot`) e `--hall-size` (padrão 10 campeões sorteados por geração entre os de `0..g-1`, com a seed da execução e da geração). Cada partida contra o hall vem num par de cores com a mesma abertura; só a nota do bot conta, e ela continua sendo a média de todas as partidas dele. Na geração 0 não há hall. Uma execução gravada antes do hall retoma sem ele, e as duas flags ficam travadas no `--resume`.
+
+<a id="f11"></a>
+**F11 — Liga de campeões com Elo.** Elo é um número de força em que a diferença entre dois jogadores prevê o placar: com 200 pontos de diferença, o mais forte faz cerca de 76% dos pontos; com 400, cerca de 91%; com 0, 50%. O número sozinho não diz nada, só a diferença, então precisa de uma âncora: o RandomPlayer vale 0. A cada `--league-every` gerações (padrão 5; 0 desliga), o campeão da geração entra na liga e joga `--league-games` partidas (padrão 6, metade de cada cor) contra cada um de até `--league-opponents` membros anteriores sorteados (padrão 8) e contra o RandomPlayer. O placar de cada partida é a nota de 0 a 1 da D5. Os ratings de todos saem de um ajuste global por máxima verossimilhança, refeito a cada rodada com todas as partidas da liga; cada par que se enfrentou ganha 1 empate fictício, para que 100% dos pontos não vire Elo infinito. Saídas na pasta da execução: `league.csv` (as partidas; retomar regrava a rodada sem duplicar), `elo.csv` (o Elo de cada membro no ajuste mais recente) e `elo.png` (o Elo do campeão por geração, com a escala explicada), mais a linha "Liga: …" impressa depois da régua. Se a curva sobe, o campeão novo vence os antigos, mesmo depois que a régua da F8 saturou. Uma execução gravada antes da liga retoma sem ela, e as flags ficam travadas no `--resume`.
 
 ---
 
