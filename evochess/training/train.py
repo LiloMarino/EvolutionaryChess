@@ -3,8 +3,11 @@
 import argparse
 import os
 import random
+import shutil
+import tempfile
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
@@ -13,9 +16,25 @@ from neat.math_util import mean
 from neat.reporting import BaseReporter
 
 from evochess.training.league import LeagueReporter, validate_league
-from evochess.training.neat_setup import load_neat_config
+from evochess.training.neat_setup import (
+    InvalidConfig,
+    TrainingPhase,
+    build_phase_config,
+    check_matches_phase,
+    load_neat_config,
+    open_phase,
+    preset_description,
+    preset_names,
+)
 from evochess.training.ruler import RulerReporter, validate_ruler_games
-from evochess.training.run_dir import RunDir, TrainingSettings, save_champion
+from evochess.training.run_dir import (
+    CONFIG_NAME,
+    RunDir,
+    TrainingSettings,
+    load_phases,
+    save_champion,
+    save_phases,
+)
 from evochess.training.tournament import (
     TournamentEvaluator,
     create_pool,
@@ -90,16 +109,31 @@ class ChampionReporter(BaseReporter):
         save_champion(best_genome, self._run.champion_path(self._generation))
 
 
-def create_run(out_dir: Path, population: int, settings: TrainingSettings) -> RunDir:
-    """Pasta nova da execução, com o config do NEAT no tamanho de população pedido e os
-    parâmetros do torneio gravados."""
-    run = RunDir(out_dir / f"{datetime.now():%Y%m%d-%H%M%S}")
-    run.checkpoints_dir.mkdir(parents=True)
-    run.champions_dir.mkdir()
+def create_run(
+    out_dir: Path,
+    population: int,
+    settings: TrainingSettings,
+    preset: str | None = None,
+    overrides: Mapping[str, str] | None = None,
+) -> RunDir:
+    """Pasta nova da execução, com o config base do NEAT no tamanho de população pedido, os
+    parâmetros do torneio e a primeira fase (geração 0) gravados.
+
+    Preset ou `--set` inválidos levantam `InvalidConfig` antes de a pasta ser criada.
+    """
     config = load_neat_config()
     config.pop_size = population  # pyright: ignore[reportAttributeAccessIssue]
-    config.save(str(run.config_path))
+    with tempfile.TemporaryDirectory() as folder:
+        # A fase é conferida contra a base no formato gravado na pasta, antes de criar a pasta.
+        base_path = Path(folder) / CONFIG_NAME
+        config.save(str(base_path))
+        phase = open_phase(0, preset, overrides or {}, base_path)
+        run = RunDir(out_dir / f"{datetime.now():%Y%m%d-%H%M%S}")
+        run.checkpoints_dir.mkdir(parents=True)
+        run.champions_dir.mkdir()
+        shutil.copyfile(base_path, run.config_path)
     settings.save(run.settings_path)
+    save_phases([phase], run.phases_path)
     return run
 
 
@@ -108,10 +142,21 @@ def train(
     generations: int,
     workers: int,
     resume_from: Path | None = None,
+    new_phase: TrainingPhase | None = None,
 ) -> neat.Population:
-    """Roda `generations` gerações; com `resume_from`, continua do checkpoint dele."""
-    # Config e parâmetros do torneio vêm da pasta: a execução é a mesma antes e depois de retomar.
-    config = load_neat_config(run.config_path)
+    """Roda `generations` gerações; com `resume_from`, continua do checkpoint dele.
+
+    Sem `new_phase`, roda na fase atual da execução (a última de `phases.json`). Com `new_phase`
+    (só ao retomar), abre essa fase na geração do checkpoint e a grava; as fases que começavam
+    nessa geração ou depois saem, porque as gerações delas serão jogadas de novo.
+    """
+    if new_phase is not None and resume_from is None:
+        raise InvalidConfig("uma fase nova só abre ao retomar uma execução")
+    # Config base, fases e parâmetros do torneio vêm da pasta: a execução é a mesma antes e
+    # depois de retomar, e só uma fase nova muda o config.
+    phases = load_phases(run.phases_path)
+    phase = new_phase or phases[-1]
+    config = build_phase_config(phase, run.config_path)
     settings = TrainingSettings.load(run.settings_path)
     validate_games_per_bot(settings.games_per_bot)
     validate_hall(settings.hall_games, settings.hall_size, settings.games_per_bot)
@@ -121,6 +166,17 @@ def train(
         population = neat.Population(config, seed=settings.seed)
     else:
         population = neat.Checkpointer.restore_checkpoint(str(resume_from), config)
+        if new_phase is not None:
+            phase = replace(new_phase, start_generation=population.generation)
+            phases = [old for old in phases if old.start_generation < phase.start_generation]
+            save_phases([*phases, phase], run.phases_path)
+        elif population.generation < phase.start_generation:
+            raise InvalidConfig(
+                f"o checkpoint é da geração {population.generation}, antes da fase atual "
+                f"(aberta na geração {phase.start_generation}); --new-phase abre uma fase "
+                "nova a partir dele"
+            )
+    print(f"Execução em: {run.root} (seed {settings.seed}, {phase.describe()})", flush=True)
 
     population.add_reporter(ProgressReporter())
     population.add_reporter(
@@ -251,7 +307,37 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help="arquivo de checkpoint de onde retomar, na pasta da execução dele",
     )
+    names = preset_names()
+    parser.add_argument(
+        "--preset",
+        choices=names,
+        default=None,
+        help="preset de mutação aplicado por cima de neat_config.ini: "
+        + "; ".join(f"{name}: {preset_description(name).rstrip('.')}" for name in names),
+    )
+    parser.add_argument(
+        "--set",
+        type=_parse_set,
+        action="append",
+        default=None,
+        metavar="CHAVE=VALOR",
+        help="troca uma chave do config do NEAT (nome sem seção), por cima do preset; repetível",
+    )
+    parser.add_argument(
+        "--new-phase",
+        action="store_true",
+        help="com --resume, abre uma fase nova na geração do checkpoint, só com o --preset e os "
+        "--set deste comando",
+    )
     return parser
+
+
+def _parse_set(text: str) -> tuple[str, str]:
+    key, separator, value = text.partition("=")
+    key, value = key.strip().lower(), value.strip()
+    if not separator or not key or not value:
+        raise argparse.ArgumentTypeError(f"'{text}' não está no formato chave=valor")
+    return key, value
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -259,6 +345,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     resume: Path | None = args.resume
+    preset: str | None = args.preset
+    overrides: dict[str, str] = dict(args.set or [])
+    if args.new_phase and resume is None:
+        parser.error("--new-phase só vale com --resume")
+    new_phase: TrainingPhase | None = None
     if resume is None:
         games_per_bot = DEFAULT_GAMES_PER_BOT if args.games_per_bot is None else args.games_per_bot
         ruler_games = DEFAULT_RULER_GAMES if args.ruler_games is None else args.ruler_games
@@ -287,7 +378,12 @@ def main(argv: Sequence[str] | None = None) -> None:
             league_opponents=league_opponents,
             league_games=league_games,
         )
-        run = create_run(args.out_dir, args.population or DEFAULT_POPULATION, settings)
+        try:
+            run = create_run(
+                args.out_dir, args.population or DEFAULT_POPULATION, settings, preset, overrides
+            )
+        except InvalidConfig as error:
+            parser.error(str(error))
     else:
         # Uma execução retomada mantém população e parâmetros do torneio gravados na pasta.
         fixed = {
@@ -309,7 +405,25 @@ def main(argv: Sequence[str] | None = None) -> None:
         run = RunDir(resume.parent.parent)
         if not run.settings_path.exists():
             parser.error(f"{run.settings_path} não existe: o checkpoint não está numa execução")
-        settings = TrainingSettings.load(run.settings_path)
+        # Preset e --set seguem a fase: iguais aos gravados continuam, diferentes pedem fase nova.
+        try:
+            if args.new_phase:
+                # A geração de início é a do checkpoint, que o treino conhece ao restaurá-lo.
+                new_phase = open_phase(0, preset, overrides, run.config_path)
+            else:
+                check_matches_phase(
+                    load_phases(run.phases_path)[-1], preset, overrides, run.config_path
+                )
+        except InvalidConfig as error:
+            parser.error(str(error))
 
-    print(f"Execução em: {run.root} (seed {settings.seed})", flush=True)
-    train(run, generations=args.generations, workers=args.workers, resume_from=resume)
+    try:
+        train(
+            run,
+            generations=args.generations,
+            workers=args.workers,
+            resume_from=resume,
+            new_phase=new_phase,
+        )
+    except InvalidConfig as error:
+        parser.error(str(error))

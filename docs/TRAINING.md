@@ -1,0 +1,106 @@
+# Guia de treino
+
+Como treinar o bot com o `evochess-train`, escolher o jeito de mutar as redes e retomar uma
+execução parada.
+
+## O comando básico
+
+```
+uv run evochess-train --generations 100
+```
+
+Cada chamada cria uma pasta nova em `runs/` (o nome é a data e a hora) e roda as gerações
+pedidas. A cada geração a população joga um torneio entre si, o melhor bot vira o campeão da
+geração e o progresso aparece numa linha por geração. A primeira linha impressa diz a pasta, a
+semente e a fase em vigor (explicada abaixo).
+
+## As opções do torneio
+
+Elas valem só na criação da execução; ao retomar, os valores são os gravados na pasta.
+
+| Opção | O que faz | Padrão |
+| --- | --- | --- |
+| `--population` | quantos bots há em cada geração | 200 |
+| `--games-per-bot` | partidas de cada bot por geração (número par) | 20 |
+| `--hall-games` | dessas partidas, quantas são contra campeões de gerações passadas | 4 |
+| `--hall-size` | quantos campeões antigos são sorteados por geração | 10 |
+| `--max-plies` | limite de lances por partida | 200 |
+| `--ruler-games` | partidas do campeão contra o jogador aleatório, a régua | 20 |
+| `--league-every` | a cada quantas gerações o campeão joga a liga com Elo (0 desliga) | 5 |
+| `--league-opponents` | campeões antigos enfrentados em cada rodada da liga | 8 |
+| `--league-games` | partidas contra cada adversário da liga | 6 |
+| `--seed` | semente do sorteio, para repetir uma execução | sorteada |
+
+Duas opções valem em qualquer chamada: `--workers` (quantos processos jogam as partidas, padrão
+é o número de núcleos) e `--out-dir` (a pasta das execuções, padrão `runs`).
+
+## Presets de mutação
+
+O arquivo `evochess/training/neat_config.ini` é a base: guarda todos os valores do NEAT. Um
+preset troca só algumas chaves dela, as que mudam o quanto as redes variam de uma geração para a
+outra. Os presets ficam em `evochess/training/presets/`, e a primeira linha de cada um diz para
+que serve (o `--help` mostra essa linha).
+
+- **explore**: mutação forte de pesos e muita mudança de estrutura (ligações e nós novos
+  aparecem e somem com frequência). Serve para o começo do treino, quando ainda vale testar
+  formas de rede bem diferentes.
+- **refine**: a estrutura quase não muda, e os pesos mudam pouco de cada vez. Também dá mais
+  tempo a uma espécie parada antes de ela ser descartada (50 gerações em vez de 20). Serve para
+  depois de explorar, para ajustar as redes que já jogam razoavelmente.
+
+Sem `--preset`, o treino usa só a base.
+
+```
+uv run evochess-train --generations 50 --preset explore
+```
+
+## Trocar uma chave com `--set`
+
+`--set chave=valor` troca uma chave do config do NEAT, pelo nome sem a seção. Pode repetir:
+
+```
+uv run evochess-train --preset explore --set node_add_prob=0.3 --set conn_delete_prob=0.2
+```
+
+A ordem é: base, depois o preset, depois os `--set`. Uma chave que não existe é recusada, com a
+lista das chaves válidas. Algumas chaves não mudam por aqui: `num_inputs` e `num_outputs` vêm do
+tabuleiro (64 casas, uma nota), `pop_size` vem do `--population` e `seed` vem do `--seed`.
+
+## Retomar e abrir uma fase nova
+
+Cada geração grava um checkpoint em `checkpoints/`. Para continuar de onde parou:
+
+```
+uv run evochess-train --generations 50 --resume runs/20261222-103000/checkpoints/checkpoint-50
+```
+
+A execução é dividida em fases: cada fase é um trecho de gerações com o mesmo preset e os mesmos
+`--set`. Retomar sem mais nada continua a fase atual, com os valores dela. Pedir outro `--preset`
+ou outros `--set` ao retomar é recusado, mostrando o que foi gravado e o que foi pedido, para não
+misturar dois treinos sem querer.
+
+Para mudar de preset no meio do caminho, use `--new-phase`. A fase nova começa na geração do
+checkpoint e vale só com o que o comando pede (nada é herdado da fase anterior):
+
+```
+uv run evochess-train --generations 50 --preset explore
+uv run evochess-train --generations 50 --resume runs/20261222-103000/checkpoints/checkpoint-50 --new-phase --preset refine
+```
+
+No exemplo, as gerações 0 a 49 rodam com o explore e as gerações 50 a 99 com o refine.
+
+## O que fica na pasta da execução
+
+| Arquivo | O que guarda |
+| --- | --- |
+| `neat_config.ini` | o config base, já com o tamanho da população; sem preset |
+| `training.json` | as opções do torneio e a semente |
+| `phases.json` | as fases: geração de início, preset, valores do preset e os `--set` |
+| `checkpoints/` | o estado do treino a cada geração, para retomar |
+| `champions/` | o campeão de cada geração, que a tela de jogo (`evochess-play`) carrega |
+| `ruler.csv` e `ruler.png` | a régua: o campeão contra o jogador aleatório, geração a geração |
+| `league.csv`, `elo.csv` e `elo.png` | a liga de campeões e o Elo de cada um |
+
+O `phases.json` guarda uma cópia dos valores do preset do momento em que a fase abriu: mudar o
+arquivo do preset depois não muda uma fase já gravada. Uma execução criada antes das fases (sem
+`phases.json`) retoma como uma fase só, sem preset.
