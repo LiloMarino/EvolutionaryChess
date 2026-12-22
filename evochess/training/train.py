@@ -298,6 +298,7 @@ def train(
     population.add_reporter(
         neat.Checkpointer(1, filename_prefix=str(run.checkpoints_dir / CHECKPOINT_PREFIX))
     )
+    # Antes da liga, que regrava o campeão da geração com o Elo da rodada.
     population.add_reporter(ChampionReporter(run))
 
     with create_pool(config, workers, settings.max_plies, stockfish) as pool:

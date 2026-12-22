@@ -12,7 +12,12 @@ from matplotlib.ticker import MaxNLocator
 from evochess.training import league, ruler
 from evochess.training.neat_setup import TrainingPhase, load_neat_config
 from evochess.training.ruler import RulerOpponent, RulerRow
-from evochess.training.run_dir import RunDir, TrainingSettings, load_phases
+from evochess.training.run_dir import (
+    RunDir,
+    TrainingSettings,
+    load_phases,
+    run_champion_elos,
+)
 from evochess.training.train import GenerationRow, read_generations
 
 PERCENT = 100
@@ -107,6 +112,18 @@ def last_generation(run: SavedRun) -> int | None:
     return max(generations) if generations else None
 
 
+def last_champion_elo_text(run: SavedRun) -> str:
+    """Elo gravado no arquivo do campeão da rodada mais recente da liga: o da rodada em que ele
+    entrou, que pode diferir do `elo.csv`, refeito a cada rodada."""
+    if not run.elo:
+        return "nenhuma rodada"
+    generation = max(generation for generation, _ in run.elo)
+    elo = run_champion_elos(run.run, [generation]).get(generation)
+    if elo is None:
+        return f"geração {generation}, sem Elo no arquivo"
+    return f"geração {generation}: {ruler.format_number(round(elo.elo), 0)} (âncora: {elo.anchor})"
+
+
 def summary(run: SavedRun) -> str:
     """Tabela de texto com os parâmetros da execução e as fases."""
     settings = run.settings
@@ -144,6 +161,11 @@ def summary(run: SavedRun) -> str:
         ("Limite de lances", str(settings.max_plies)),
         ("Partidas da régua", str(settings.ruler_games)),
         ("Liga", league_text),
+        *(
+            [("Elo gravado no último campeão da liga", last_champion_elo_text(run))]
+            if settings.league_every > 0
+            else []
+        ),
         ("Semente", str(settings.seed)),
     ]
     width = max(len(key) for key, _ in rows)

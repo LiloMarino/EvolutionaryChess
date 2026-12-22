@@ -11,7 +11,12 @@ from pydantic import BaseModel, Field, StrictInt, TypeAdapter, ValidationError
 
 from evochess.players import Player, RandomPlayer
 from evochess.players.human_player import Message
-from evochess.training.run_dir import RunDir, list_champion_runs, load_champion_player
+from evochess.training.run_dir import (
+    RunDir,
+    list_champion_runs,
+    load_champion_player,
+    run_champion_elos,
+)
 from evochess.web.game import GameSession
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -75,8 +80,19 @@ def create_app(
     def opponents() -> dict[str, object]:
         return {
             "random": {"name": "RandomPlayer"},
+            # `elos`: o Elo que a liga gravou no campeão de cada geração que a jogou, pela
+            # geração em texto (chave de JSON).
             "runs": [
-                {"name": run.name, "generations": list(run.generations)}
+                {
+                    "name": run.name,
+                    "generations": list(run.generations),
+                    "elos": {
+                        str(generation): {"elo": elo.elo, "anchor": elo.anchor}
+                        for generation, elo in run_champion_elos(
+                            RunDir(runs_dir / run.name), run.generations
+                        ).items()
+                    },
+                }
                 for run in list_champion_runs(runs_dir)
             ],
         }

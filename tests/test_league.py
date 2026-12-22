@@ -1,6 +1,8 @@
 import csv
 from pathlib import Path
 
+import chess
+import neat
 import pytest
 
 from evochess.training import league as league_module
@@ -26,7 +28,17 @@ from evochess.training.league import (
     write_fixed_elo,
     write_round,
 )
-from evochess.training.run_dir import RunDir, TrainingSettings
+from evochess.training.run_dir import (
+    ChampionElo,
+    RunDir,
+    TrainingSettings,
+    champion_elo,
+    load_champion,
+    load_champion_player,
+    run_champion_elos,
+    save_champion,
+    save_champion_elo,
+)
 from evochess.training.train import main
 
 TINY = [
@@ -396,3 +408,89 @@ def test_league_flags_are_rejected_with_resume(tmp_path: Path, flag: list[str]):
     checkpoint = only_run(tmp_path).checkpoints_dir / "checkpoint-1"
     with pytest.raises(SystemExit):
         main(["--resume", str(checkpoint), *flag])
+
+
+def test_champions_of_the_league_rounds_keep_the_elo_of_their_round(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    saved: list[Path] = []
+    original = league_module.save_champion_elo
+
+    def spy(path: Path, elo: ChampionElo) -> None:
+        saved.append(path)
+        original(path, elo)
+
+    monkeypatch.setattr(league_module, "save_champion_elo", spy)
+    # Com o hall ligado: as gerações 1 a 3 jogam contra campeões antigos já com o Elo gravado, e
+    # a rodada 2 da liga joga contra o campeão da geração 0, também com o Elo gravado.
+    main(
+        ["--generations", "4", "--seed", "3", "--out-dir", str(tmp_path), *TINY]
+        + ["--games-per-bot", "4", "--hall-games", "2", "--hall-size", "4"]
+        + ["--league-every", "2", "--league-games", "2"]
+    )
+    run = only_run(tmp_path)
+    # Só o campeão que entrou em cada rodada é regravado, uma vez.
+    assert saved == [run.champion_path(0), run.champion_path(2)]
+    elos = {
+        generation: champion_elo(load_champion(run.champion_path(generation)))
+        for generation in range(4)
+    }
+    assert elos[1] is None and elos[3] is None
+    anchor = league_anchor(None).label
+    assert anchor == "RandomPlayer 0"
+    # A última rodada é a do `elo.csv` final.
+    assert elos[2] == ChampionElo(dict(read_elo(run.elo_csv_path))[2], anchor)
+    # A rodada 0 é refeita com as partidas até ela: o arquivo guarda esse número, não o do
+    # `elo.csv` final, que a rodada 2 refez.
+    rows = read_rows(run.league_csv_path)
+    round_0 = fit_elo([r for r in rows if r.generation == 0], RANDOM_NAME, 0.0)
+    assert elos[0] == ChampionElo(round_0[member_name(0)], anchor)
+    assert dict(read_elo(run.elo_csv_path))[0] != round_0[member_name(0)]
+    assert run_champion_elos(run, range(4)) == {0: elos[0], 2: elos[2]}
+    # O campeão com Elo gravado continua jogando.
+    player = load_champion_player(run.champion_path(2), seed=1)
+    board = chess.Board()
+    assert player.choose_move(board) in board.legal_moves
+
+
+def test_champion_elo_is_none_without_the_recorded_elo(tmp_path: Path):
+    genome = neat.DefaultGenome(0)
+    assert champion_elo(genome) is None
+    path = tmp_path / "gen-0000.pkl"
+    save_champion(genome, path)
+    save_champion_elo(path, ChampionElo(812.4, "Stockfish 1320"))
+    assert champion_elo(load_champion(path)) == ChampionElo(812.4, "Stockfish 1320")
+
+
+def test_anchor_label_names_the_player_and_its_elo():
+    assert league_anchor(1320).label == "Stockfish 1320"
+    assert league_anchor(None).label == "RandomPlayer 0"
+
+
+def champion_with_elo(run: RunDir, generation: int, elo: float) -> None:
+    path = run.champion_path(generation)
+    save_champion(neat.DefaultGenome(generation), path)
+    save_champion_elo(path, ChampionElo(elo, "RandomPlayer 0"))
+
+
+def save_settings(run: RunDir, league_every: int) -> None:
+    TrainingSettings(
+        games_per_bot=2, max_plies=10, seed=1, ruler_games=2, league_every=league_every
+    ).save(run.settings_path)
+
+
+def test_run_champion_elos_opens_only_the_league_rounds(tmp_path: Path):
+    run = RunDir(tmp_path / "run")
+    run.champions_dir.mkdir(parents=True)
+    champion_with_elo(run, 0, 100.0)
+    champion_with_elo(run, 1, 5.0)
+    run.champion_path(2).write_bytes(b"")
+    # Sem `training.json`, com ele ilegível ou com a liga desligada, nenhum campeão é aberto.
+    assert run_champion_elos(run, [0, 1, 2]) == {}
+    run.settings_path.write_text("{}", encoding="utf-8")
+    assert run_champion_elos(run, [0, 1, 2]) == {}
+    save_settings(run, league_every=0)
+    assert run_champion_elos(run, [0, 1, 2]) == {}
+    # Com a liga, só as gerações de rodada; arquivo que não carrega fica sem Elo.
+    save_settings(run, league_every=2)
+    assert run_champion_elos(run, [0, 1, 2]) == {0: ChampionElo(100.0, "RandomPlayer 0")}

@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 import chess
+import neat
 import pytest
 from fastapi.testclient import TestClient
 from starlette.testclient import WebSocketTestSession
@@ -12,7 +13,15 @@ from test_match import FOOLS_MATE, SCHOLARS_MATE, STALEMATE_IN_19, ScriptedPlaye
 import evochess.web.cli as cli_module
 import evochess.web.game as game_module
 from evochess.players import Player
-from evochess.training.run_dir import RunChampions, RunDir, list_champion_runs
+from evochess.training.run_dir import (
+    ChampionElo,
+    RunChampions,
+    RunDir,
+    TrainingSettings,
+    list_champion_runs,
+    save_champion,
+    save_champion_elo,
+)
 from evochess.web.app import create_app
 
 RANDOM = {"kind": "random"}
@@ -111,8 +120,23 @@ def test_opponents_endpoint(tmp_path: Path) -> None:
     client = TestClient(create_app(tmp_path))
     assert client.get("/api/opponents").json() == {
         "random": {"name": "RandomPlayer"},
-        "runs": [{"name": "20260101-100000", "generations": [0, 2]}],
+        "runs": [{"name": "20260101-100000", "generations": [0, 2], "elos": {}}],
     }
+
+
+def test_opponents_endpoint_sends_the_elo_recorded_by_the_league(tmp_path: Path) -> None:
+    run = make_run(tmp_path, "20260101-100000", [])
+    TrainingSettings(games_per_bot=2, max_plies=10, seed=1, ruler_games=2, league_every=2).save(
+        run.settings_path
+    )
+    for generation in (0, 1, 2):
+        save_champion(neat.DefaultGenome(generation), run.champion_path(generation))
+    save_champion_elo(run.champion_path(2), ChampionElo(812.4, "Stockfish 1320"))
+    client = TestClient(create_app(tmp_path))
+    (listed,) = client.get("/api/opponents").json()["runs"]
+    assert listed["generations"] == [0, 1, 2]
+    # A geração 0 jogou a liga sem Elo gravado (execução antiga); a 1 não jogou.
+    assert listed["elos"] == {"2": {"elo": 812.4, "anchor": "Stockfish 1320"}}
 
 
 # Arquivos estáticos

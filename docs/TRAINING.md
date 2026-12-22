@@ -135,12 +135,17 @@ Duas ressalvas:
 | `training.json` | as opções do torneio e a semente |
 | `phases.json` | as fases: geração de início, preset, valores do preset e os `--set` |
 | `checkpoints/` | o estado do treino a cada geração, para retomar |
-| `champions/` | o campeão de cada geração, que a tela de jogo (`evochess-play`) carrega |
+| `champions/` | o campeão de cada geração, que a tela de jogo (`evochess-play`) carrega; os que jogaram a liga levam no arquivo o Elo da rodada e a âncora dela |
 | `generations.csv` | uma linha por geração: nota máxima e média do torneio, espécies, nós e conexões do campeão e o tempo da geração |
 | `ruler.csv` e `ruler.png` | a régua: o campeão contra o jogador aleatório, geração a geração |
 | `ruler_material.csv` e `ruler_material.png` | o segundo degrau da régua: o campeão contra o jogador de material, que faz a jogada que deixa mais material para ele, no mesmo formato |
 | `league.csv`, `elo.csv` e `elo.png` | a liga de campeões e o Elo de cada um |
 | `elo_fixed.csv` | o Elo dos jogadores fixos da liga (o aleatório, o de material e, se ligado, o Stockfish) em cada rodada |
+
+O Elo gravado no arquivo de um campeão é o que o ajuste da rodada em que ele entrou na liga deu a
+ele. As rodadas seguintes refazem o ajuste com todas as partidas, e o número dele no `elo.csv` pode
+mudar; o do arquivo fica como era naquela rodada. A tela de jogo mostra esse Elo ao lado da
+geração.
 
 O `phases.json` guarda uma cópia dos valores do preset do momento em que a fase abriu: mudar o
 arquivo do preset depois não muda uma fase já gravada. Uma execução criada antes das fases (sem

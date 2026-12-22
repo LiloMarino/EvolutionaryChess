@@ -5,13 +5,14 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import nbformat
+import neat
 import pytest
 from nbclient import NotebookClient
 
 from evochess import analysis
 from evochess.training import league, ruler
 from evochess.training.ruler import read_rows
-from evochess.training.run_dir import RunDir
+from evochess.training.run_dir import RunDir, champion_elo, load_champion, save_champion
 from evochess.training.train import main
 
 TINY = [
@@ -145,6 +146,7 @@ def test_load_run_of_an_old_run_without_generations_and_elo(runs_dir: Path):
     assert run.label == f"{OLD_RUN} (sem preset)"
     text = analysis.summary(run)
     assert "Liga" in text and "desligada" in text
+    assert "Elo gravado" not in text
     assert "0 a 1 (2)" in text
 
 
@@ -278,3 +280,22 @@ def test_notebook_runs_on_a_small_run(runs_dir: Path, monkeypatch: pytest.Monkey
     images = [output for output in outputs if "image/png" in output.get("data", {})]
     # Torneio, espécies e tamanho, régua, Elo, comparação das réguas e comparação do Elo.
     assert len(images) == 6
+
+
+def test_summary_shows_the_elo_recorded_in_the_last_league_champion(runs_dir: Path):
+    run = analysis.load_run(runs_dir / NEW_RUN)
+    elo = champion_elo(load_champion(run.run.champion_path(3)))
+    assert elo is not None
+    text = analysis.summary(run)
+    assert (
+        f"Elo gravado no último campeão da liga  geração 3: {round(elo.elo)} "
+        "(âncora: RandomPlayer 0)"
+    ) in text
+
+
+def test_summary_of_a_league_champion_without_the_recorded_elo(runs_dir: Path, tmp_path: Path):
+    # Execuções gravadas antes do Elo no arquivo do campeão.
+    copy = Path(shutil.copytree(runs_dir / NEW_RUN, tmp_path / NEW_RUN))
+    path = RunDir(copy).champion_path(3)
+    save_champion(neat.DefaultGenome(3), path)
+    assert "geração 3, sem Elo no arquivo" in analysis.summary(analysis.load_run(copy))

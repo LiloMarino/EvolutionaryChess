@@ -196,6 +196,61 @@ def load_champion(path: Path) -> neat.DefaultGenome:
         return pickle.load(file)
 
 
+# Atributos do genoma pickled em que a liga grava o Elo do campeão da rodada e a âncora dela.
+LEAGUE_ELO_ATTR = "league_elo"
+LEAGUE_ANCHOR_ATTR = "league_anchor"
+
+
+@dataclass(frozen=True)
+class ChampionElo:
+    """Elo que a liga deu ao campeão na rodada em que ele entrou, e a âncora dessa rodada
+    (`Stockfish 1320`, `RandomPlayer 0`). As rodadas seguintes podem mudar o número no
+    `elo.csv`; este fica como era naquela rodada."""
+
+    elo: float
+    anchor: str
+
+
+def champion_elo(genome: neat.DefaultGenome) -> ChampionElo | None:
+    """Elo gravado no campeão; `None` para campeão fora da liga ou de execução antiga."""
+    elo = getattr(genome, LEAGUE_ELO_ATTR, None)
+    anchor = getattr(genome, LEAGUE_ANCHOR_ATTR, None)
+    if elo is None or anchor is None:
+        return None
+    return ChampionElo(float(elo), str(anchor))
+
+
+def save_champion_elo(path: Path, elo: ChampionElo) -> None:
+    """Regrava o campeão em `path` com o Elo da rodada junto do genoma."""
+    genome = load_champion(path)
+    setattr(genome, LEAGUE_ELO_ATTR, elo.elo)
+    setattr(genome, LEAGUE_ANCHOR_ATTR, elo.anchor)
+    save_champion(genome, path)
+
+
+def run_champion_elos(run: RunDir, generations: Sequence[int]) -> dict[int, ChampionElo]:
+    """Elo gravado de cada campeão de `generations` que jogou a liga. Só as gerações de rodada
+    (múltiplas de `league_every`) são abertas; execução sem `training.json` legível ou com a liga
+    desligada não tem nenhum, e arquivo que não carrega fica sem Elo."""
+    try:
+        league_every = TrainingSettings.load(run.settings_path).league_every
+    except (OSError, ValueError, TypeError):
+        return {}
+    if league_every <= 0:
+        return {}
+    elos: dict[int, ChampionElo] = {}
+    for generation in generations:
+        if generation % league_every != 0:
+            continue
+        try:
+            elo = champion_elo(load_champion(run.champion_path(generation)))
+        except Exception:
+            continue
+        if elo is not None:
+            elos[generation] = elo
+    return elos
+
+
 def load_champion_player(
     path: Path, name: str | None = None, seed: int | None = None
 ) -> NetworkPlayer:

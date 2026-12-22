@@ -25,7 +25,7 @@ from evochess.training.ruler import (
     play_champion_game,
     play_ruler_game,
 )
-from evochess.training.run_dir import RunDir, load_champion
+from evochess.training.run_dir import ChampionElo, RunDir, load_champion, save_champion_elo
 from evochess.training.tournament import (
     SEED_BITS,
     play_pair,
@@ -87,6 +87,11 @@ class Anchor:
     @property
     def name(self) -> str:
         return self.player.value
+
+    @property
+    def label(self) -> str:
+        """Nome e Elo da âncora, como vão no arquivo do campeão: `Stockfish 1320`."""
+        return f"{self.player.label} {format_number(self.elo, 0)}"
 
 
 def league_anchor(stockfish_elo: int | None) -> Anchor:
@@ -481,8 +486,10 @@ def format_line(
 
 class LeagueReporter(BaseReporter):
     """Nas gerações múltiplas de `league_every`, joga a rodada da liga do campeão da geração no
-    pool do torneio, refaz o Elo com todas as partidas e grava CSVs e gráfico. Registrado
-    depois da régua, a linha da liga vem depois da dela.
+    pool do torneio, refaz o Elo com todas as partidas e grava CSVs e gráfico. O Elo que o ajuste
+    da rodada deu ao campeão também vai no arquivo dele, regravado; os campeões das rodadas
+    anteriores ficam com o da rodada deles. Registrado depois da régua, a linha da liga vem depois
+    da dela.
 
     Com `stockfish_elo`, o Stockfish entra como jogador fixo e âncora nesse Elo; o pool precisa
     ter sido criado com o Stockfish, que cada worker abre."""
@@ -558,6 +565,13 @@ class LeagueReporter(BaseReporter):
         ratings = fit_elo(rows, self._anchor.name, self._anchor.elo)
         write_elo(self._run.elo_csv_path, ratings)
         write_fixed_elo(self._run.elo_fixed_csv_path, self._generation, ratings)
+        # O ChampionReporter, registrado antes, já gravou o campeão desta geração; o Elo vai no
+        # arquivo, não no `best_genome`, que segue vivo na população (a elite passa adiante e o
+        # checkpoint o serializa) e levaria o Elo a campeões de outras gerações.
+        save_champion_elo(
+            self._run.champion_path(self._generation),
+            ChampionElo(ratings[champion], self._anchor.label),
+        )
         plot_elo(
             self._run.elo_csv_path,
             self._run.elo_fixed_csv_path,

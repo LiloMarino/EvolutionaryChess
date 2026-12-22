@@ -180,10 +180,21 @@ socket.addEventListener("close", () => {
 
 // Tela
 
+// Opção da geração, com o Elo que a liga gravou no campeão, se ele jogou:
+// "Geração 40 · Elo 812".
+function generationOption(run, generation) {
+  const recorded = run.elos?.[generation];
+  if (recorded === undefined) return new Option(`Geração ${generation}`, generation);
+  const label = `Geração ${generation} · Elo ${Math.round(recorded.elo)}`;
+  const option = new Option(label, generation);
+  option.title = `Elo da rodada em que entrou na liga (âncora: ${recorded.anchor})`;
+  return option;
+}
+
 function fillGenerations() {
   const run = runs.find((item) => item.name === elements.run.value);
   elements.generation.replaceChildren(
-    ...(run?.generations ?? []).map((generation) => new Option(`Geração ${generation}`, generation)),
+    ...(run?.generations ?? []).map((generation) => generationOption(run, generation)),
   );
   elements.generation.value = String(run?.generations.at(-1));
 }
