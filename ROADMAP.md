@@ -23,7 +23,6 @@
 | **N3** | — | Jogar contra o bot numa tela bonita | — | [F18](#f18), [F20](#f20) | — | — | — |
 | **N4** | — | Rever as partidas que os bots jogaram | — | [F14](#f14) | — | — | — |
 | **N5** | — | Saber qual modelagem faz o bot evoluir melhor | — | [F15](#f15), [F16](#f16), [F17](#f17), [F21](#f21), [F22](#f22) | — | — | — |
-| [**F14**](#f14) | Feature | Rever partidas na tela web | M6 | — | Médio | Médio | ⏳ |
 | [**F15**](#f15) | Spike | Saída de 3–4 números: a rede aponta a jogada direto | — | — | — | — | 🔍 |
 | [**F16**](#f16) | Spike | Comparar representações de entrada | — | — | Médio | Bom | 💤 |
 | [**F17**](#f17) | Spike | EvoX numa rede de forma fixa | — | — | — | — | 🔍 |
@@ -32,7 +31,7 @@
 | [**F20**](#f20) | Feature | Ajuste fino com partidas contra pessoas | — | — | — | — | 🔍 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (11 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (12 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -44,6 +43,7 @@
 | **D6** | — | Motor: NEAT primeiro | — | [F17](#f17) | — | — | ✅ |
 | [**F12**](#f12) | Feature | MaterialPlayer | M6 | — | — | — | ✅ |
 | [**F13**](#f13) | Feature | StockfishPlayer com força limitada | M6 | — | — | — | ✅ |
+| [**F14**](#f14) | Feature | Rever partidas na tela web | M6 | — | — | — | ✅ |
 | [**F21**](#f21) | Feature | Presets de mutação e fases no treino | M5 | — | — | — | ✅ |
 | [**F22**](#f22) | Feature | Notebook de análise de execuções | M5 | — | — | — | ✅ |
 | [**F23**](#f23) | Feature | Elo da liga gravado no arquivo do campeão | M6 | — | — | — | ✅ |
@@ -58,7 +58,6 @@
 
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [**F14**](#f14) | Feature | Rever partidas na tela web | M6 · 4º | 0 | Médio | Médio | ⏳ |
 | [**F15**](#f15) | Spike | Saída de 3–4 números: a rede aponta a jogada direto | — | 0 | — | — | 🔍 |
 | [**F17**](#f17) | Spike | EvoX numa rede de forma fixa | — | 0 | — | — | 🔍 |
 | [**F20**](#f20) | Feature | Ajuste fino com partidas contra pessoas | — | 0 | — | — | 🔍 |
@@ -86,14 +85,14 @@
 >
 > **Serve:** N2
 >
-> **Progresso:** 3/4 concluídos
+> **Progresso:** 4/4 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [**F12**](#f12) | Feature | MaterialPlayer | — | ✅ Concluído |
 | 2 | [**F13**](#f13) | Feature | StockfishPlayer com força limitada | — | ✅ Concluído |
 | 3 | [**F23**](#f23) | Feature | Elo da liga gravado no arquivo do campeão | — | ✅ Concluído |
-| 4 | [**F14**](#f14) | Feature | Rever partidas na tela web | — | ⏳ Pendente |
+| 4 | [**F14**](#f14) | Feature | Rever partidas na tela web | — | ✅ Concluído |
 
 ### Sem marco
 
@@ -109,12 +108,7 @@
 
 ## ⏳ Pendente
 
-| ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **F14** | Feature | Rever partidas na tela web | N4 | — | M6 | — | Médio | Baixo | Baixo | Médio |
-
-<a id="f14"></a>
-**F14 — Rever partidas na tela web.** Uma aba "Rever partida" ao lado de "Jogar" na tela da F9 abre uma partida salva e anda por ela lance a lance. **Decidido em 2026-12-22** (desenho com a impeccable, variante 2 do mockup "Rever partida: Hoje e duas variantes", https://claude.ai/artifact/9b8ohZdc3LqWUfguDdVjcF, fora do git): a origem é a lista dos `.pgn` de `runs/matches` (rota nova que lista os arquivos com data, jogadores, resultado e número de lances, lidos do cabeçalho) e um botão "Abrir .pgn" para um arquivo do computador (lido no navegador). A tela é tabuleiro à esquerda e painel à direita: no topo a escolha da partida, depois quem jogou (bolinha branca e preta, nomes longos quebram em linha) e o resultado com o término, depois a tabela de lances (nº, brancas, pretas) com o lance atual destacado no marrom das casas escuras e rolado para o centro, e no rodapé as setas início, anterior, próximo e fim com "23. a4 · meio-lance 45 de 69". Clicar num lance vai à posição; ← → e Home/End navegam; o último lance fica destacado no tabuleiro. A página de rever tem 1000 px de largura e empilha em tela estreita. Estados: nenhuma partida aberta (tabuleiro apagado e orientação no painel), `runs/matches` vazio (lista desativada e o comando `uv run evochess-match`), arquivo inválido (mensagem com "Abrir outro arquivo"). O mesmo visual da tela de jogo (fundo bege, fonte do sistema, cm-chessboard). Serve N4.
+> Nenhum item neste status.
 
 ---
 
@@ -162,6 +156,7 @@
 | --- | --- | --- | --- | --- | --- |
 | **F12** | Feature | MaterialPlayer | N2 | — | M6 |
 | **F13** | Feature | StockfishPlayer com força limitada | N2 | — | M6 |
+| **F14** | Feature | Rever partidas na tela web | N4 | — | M6 |
 | **F21** | Feature | Presets de mutação e fases no treino | N5 | — | M5 |
 | **F22** | Feature | Notebook de análise de execuções | N2, N5 | — | M5 |
 | **F23** | Feature | Elo da liga gravado no arquivo do campeão | N2 | — | M6 |
@@ -171,6 +166,9 @@
 
 <a id="f13"></a>
 **F13 — StockfishPlayer com força limitada.** `StockfishPlayer` (em `evochess/players/`) abre o Stockfish pelo `chess.engine`, com `UCI_LimitStrength` e `UCI_Elo`, e recusa Elo fora do intervalo do executável. Na liga entram três jogadores fixos, com as mesmas aberturas: aleatório, MaterialPlayer (sempre) e Stockfish (quando ligado por `--stockfish CAMINHO`, `--stockfish auto` ou `EVOCHESS_STOCKFISH`). Com Stockfish, ele é a âncora única, fixa no `--stockfish-elo` (padrão 1320), e o aleatório e o MaterialPlayer têm Elo livre; sem ele, a âncora segue o aleatório em 0. Elo e tempo por lance (`--stockfish-time`, padrão 0,1 s) ficam no `training.json` e travados no `--resume`; o caminho do executável não é gravado. Cada worker abre um motor só, sob demanda. Os Elos dos fixos vão para `elo_fixed.csv` e aparecem como linhas no `elo.png` e no notebook. Limitações: o `UCI_Elo` é calibrado em partidas mais longas, então com 0,1 s por lance o Stockfish joga um pouco abaixo do número; as partidas contra ele não se reproduzem exatamente pela semente; o fechamento do motor nos workers usa um gancho interno do CPython (`threading._register_atexit`).
+
+<a id="f14"></a>
+**F14 — Rever partidas na tela web.** A aba "Rever partida" (`/rever`, ao lado de "Jogar") abre um PGN da lista de `runs/matches` ou do computador e anda por ele lance a lance, no layout da variante 2 do desenho com a impeccable: tabuleiro à esquerda, painel à direita com a escolha da partida, quem jogou, o resultado com o término, a tabela de lances (nº, brancas, pretas) e as setas. Clicar num lance vai à posição; ← → e Home/End navegam; o último lance fica marcado. O servidor resolve o PGN com o python-chess (`evochess/web/review.py`; rotas `GET /api/matches`, `GET /api/matches/{nome}` só para nomes da listagem, `POST /api/pgn` com limite de 1 MB). A pedido do dono, o seletor de partida virou um dropdown próprio no estilo do shadcn (duas linhas por partida, teclado e leitores de tela), e os controles das duas telas deixaram de parecer nativos (selects com chevron, botões de 40 px, "Nova partida" como primário), com espaçamentos mais próximos. Estados: nenhuma partida aberta, `runs/matches` vazio e arquivo inválido. Limitações: de um arquivo com várias partidas, só a primeira é lida; a tela de jogo com adversário campeão deixa o tabuleiro abaixo da dobra em 1366×768.
 
 <a id="f21"></a>
 **F21 — Presets de mutação e fases no treino.** O `evochess-train` ganhou `--preset` (explore e refine, em `evochess/training/presets/`, só com as chaves que diferem do `neat_config.ini`), `--set chave=valor` repetível e `--new-phase` no `--resume`. A ordem é base, preset, `--set`; chave inexistente é recusada com a lista das válidas, e `num_inputs`, `num_outputs`, `pop_size` e `seed` são recusadas dizendo de onde vêm. Cada execução grava `phases.json` (geração de início, preset, cópia dos valores do preset e `--set` de cada fase); retomar com preset ou `--set` diferentes da fase atual é recusado mostrando gravado × pedido, e `--new-phase` abre a fase na geração do checkpoint e passa o config dela ao `restore_checkpoint`. Execução antiga retoma como fase única sem preset. Lógica em `neat_setup.py` (montagem do config da fase) e `run_dir.py` (fases); guia em `docs/TRAINING.md`. Limitação: os números dos presets são um ponto de partida, sem treino longo que os compare.
