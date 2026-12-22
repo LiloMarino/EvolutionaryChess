@@ -14,7 +14,7 @@ from evochess.training.run_dir import (
     load_champion_player,
     load_phases,
 )
-from evochess.training.train import main
+from evochess.training.train import GENERATION_COLUMNS, main, read_generations
 
 TINY = [
     "--population",
@@ -77,6 +77,44 @@ def test_resume_continues_generation_and_champion_numbering(tmp_path: Path):
     main(["--generations", "1", "--workers", "1", "--resume", str(checkpoint)])
     assert run.champion_path(2).exists()
     assert (run.checkpoints_dir / "checkpoint-3").exists()
+
+
+def test_generations_csv_has_one_row_per_generation(trained: RunDir):
+    header = trained.generations_csv_path.read_text(encoding="utf-8").splitlines()[0]
+    assert header.split(",") == GENERATION_COLUMNS
+    rows = read_generations(trained.generations_csv_path)
+    assert [row.generation for row in rows] == [0, 1]
+    for row in rows:
+        champion = load_champion(trained.champion_path(row.generation))
+        assert row.best_fitness == champion.fitness
+        assert 0 <= row.mean_fitness <= row.best_fitness
+        assert row.species >= 1
+        # Os nós do genoma não incluem as 64 entradas; a saída conta.
+        assert row.champion_nodes == len(champion.nodes) >= 1
+        assert row.champion_connections == sum(c.enabled for c in champion.connections.values())
+        assert row.seconds > 0
+
+
+def test_resume_rewrites_generations_csv_without_duplicates(tmp_path: Path):
+    main(["--generations", "3", "--seed", "3", "--out-dir", str(tmp_path), *TINY])
+    run = only_run(tmp_path)
+    before = read_generations(run.generations_csv_path)
+    # O checkpoint-1 retoma na geração 1: as linhas 1 e 2 saem e a 1 é gravada de novo.
+    main(
+        [
+            "--generations",
+            "1",
+            "--workers",
+            "1",
+            "--resume",
+            str(run.checkpoints_dir / "checkpoint-1"),
+        ]
+    )
+    rows = read_generations(run.generations_csv_path)
+    assert [row.generation for row in rows] == [0, 1]
+    assert rows[0] == before[0]
+    lines = run.generations_csv_path.read_text(encoding="utf-8").splitlines()
+    assert sum(line.startswith("generation,") for line in lines) == 1
 
 
 def test_resume_reuses_the_tournament_settings_of_the_run(

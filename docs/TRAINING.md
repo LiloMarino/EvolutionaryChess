@@ -98,9 +98,38 @@ No exemplo, as gerações 0 a 49 rodam com o explore e as gerações 50 a 99 com
 | `phases.json` | as fases: geração de início, preset, valores do preset e os `--set` |
 | `checkpoints/` | o estado do treino a cada geração, para retomar |
 | `champions/` | o campeão de cada geração, que a tela de jogo (`evochess-play`) carrega |
+| `generations.csv` | uma linha por geração: nota máxima e média do torneio, espécies, nós e conexões do campeão e o tempo da geração |
 | `ruler.csv` e `ruler.png` | a régua: o campeão contra o jogador aleatório, geração a geração |
 | `league.csv`, `elo.csv` e `elo.png` | a liga de campeões e o Elo de cada um |
 
 O `phases.json` guarda uma cópia dos valores do preset do momento em que a fase abriu: mudar o
 arquivo do preset depois não muda uma fase já gravada. Uma execução criada antes das fases (sem
 `phases.json`) retoma como uma fase só, sem preset.
+
+Ao retomar de um checkpoint, as gerações dele em diante são jogadas de novo: o
+`generations.csv` e o `league.csv` trocam as linhas dessas gerações pelas novas.
+
+## Analisar as execuções
+
+O notebook `notebooks/analysis.ipynb` lê as execuções gravadas em `runs/` e mostra cada uma em
+gráficos, sem treinar nada:
+
+```
+uv run jupyter notebook notebooks/analysis.ipynb
+```
+
+Na célula Setup, `RUN` escolhe a execução (o nome da pasta; sem nome, a mais nova) e `COMPARE`
+as execuções da comparação (sem nomes, as 5 mais novas). Para ler outra pasta que não `runs/`,
+defina a variável de ambiente `EVOCHESS_RUNS` antes de abrir o Jupyter. As seções:
+
+1. **A execução**: as opções do torneio e as fases.
+2. **O torneio**: a nota máxima e a média de cada geração. A nota é relativa aos irmãos da
+   geração, então não mostra sozinha se o bot ficou mais forte.
+3. **Espécies e tamanho da rede**: quantas espécies há e quantos nós e conexões tem a rede do
+   campeão.
+4. **A régua**: os pontos do campeão contra o jogador aleatório, geração a geração.
+5. **O Elo da liga**: o Elo de cada campeão da liga, com o jogador aleatório em 0.
+6. **Comparar execuções**: a régua e o Elo de várias execuções lado a lado.
+
+Os gráficos de uma execução marcam com uma linha pontilhada onde cada fase começa. Uma execução
+antiga sem `generations.csv`, ou com a liga desligada, mostra só as seções que têm dado.

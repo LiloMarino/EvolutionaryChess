@@ -15,6 +15,7 @@ from evochess.training.neat_setup import TrainingPhase, create_network, load_nea
 CONFIG_NAME = "neat_config.ini"
 SETTINGS_NAME = "training.json"
 PHASES_NAME = "phases.json"
+GENERATIONS_CSV_NAME = "generations.csv"
 RULER_CSV_NAME = "ruler.csv"
 RULER_PLOT_NAME = "ruler.png"
 LEAGUE_CSV_NAME = "league.csv"
@@ -26,8 +27,8 @@ CHAMPIONS_DIR = "champions"
 
 @dataclass(frozen=True)
 class RunDir:
-    """`<out-dir>/<timestamp>/`: config base, fases, checkpoints, um campeão por geração, régua
-    e liga."""
+    """`<out-dir>/<timestamp>/`: config base, fases, checkpoints, um campeão por geração, a
+    linha de cada geração, régua e liga."""
 
     root: Path
 
@@ -42,6 +43,10 @@ class RunDir:
     @property
     def phases_path(self) -> Path:
         return self.root / PHASES_NAME
+
+    @property
+    def generations_csv_path(self) -> Path:
+        return self.root / GENERATIONS_CSV_NAME
 
     @property
     def ruler_csv_path(self) -> Path:

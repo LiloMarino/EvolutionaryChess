@@ -1,13 +1,14 @@
 """Treino evolutivo: laço NEAT com torneio, saída em disco e CLI `evochess-train`."""
 
 import argparse
+import csv
 import os
 import random
 import shutil
 import tempfile
 import time
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
+from dataclasses import astuple, dataclass, fields, replace
 from datetime import datetime
 from pathlib import Path
 
@@ -55,8 +56,57 @@ DEFAULT_LEAGUE_GAMES = 6
 CHECKPOINT_PREFIX = "checkpoint-"
 
 
-class ProgressReporter(BaseReporter):
-    """Uma linha por geração: nota máxima e média, espécies e tempo."""
+@dataclass(frozen=True)
+class GenerationRow:
+    """Uma linha do `generations.csv`: o torneio de uma geração. `champion_nodes` conta os nós
+    do campeão sem as entradas (a saída entra), `champion_connections` só as conexões
+    habilitadas e `seconds` é o tempo do torneio da geração."""
+
+    generation: int
+    best_fitness: float
+    mean_fitness: float
+    species: int
+    champion_nodes: int
+    champion_connections: int
+    seconds: float
+
+
+GENERATION_COLUMNS = [field.name for field in fields(GenerationRow)]
+
+
+def read_generations(path: Path) -> list[GenerationRow]:
+    with path.open(newline="", encoding="utf-8") as file:
+        return [
+            GenerationRow(
+                generation=int(record["generation"]),
+                best_fitness=float(record["best_fitness"]),
+                mean_fitness=float(record["mean_fitness"]),
+                species=int(record["species"]),
+                champion_nodes=int(record["champion_nodes"]),
+                champion_connections=int(record["champion_connections"]),
+                seconds=float(record["seconds"]),
+            )
+            for record in csv.DictReader(file)
+        ]
+
+
+def write_generation(path: Path, row: GenerationRow) -> None:
+    """Grava a linha da geração no CSV. As linhas dessa geração em diante que já estavam lá
+    saem: ao retomar de um checkpoint, essas gerações são jogadas de novo e não duplicam."""
+    kept = (
+        [old for old in read_generations(path) if old.generation < row.generation]
+        if path.exists()
+        else []
+    )
+    with path.open("w", newline="", encoding="utf-8") as file:
+        writer = csv.writer(file)
+        writer.writerow(GENERATION_COLUMNS)
+        writer.writerows(astuple(old) for old in [*kept, row])
+
+
+class GenerationTimer(BaseReporter):
+    """Base dos reporters que resumem cada geração avaliada: mede o tempo do torneio e conta
+    os números da `GenerationRow`."""
 
     def __init__(self) -> None:
         self._generation = 0
@@ -66,6 +116,31 @@ class ProgressReporter(BaseReporter):
         self._generation = generation
         self._start = time.perf_counter()
 
+    def summarize(
+        self,
+        population: dict[int, neat.DefaultGenome],
+        species: neat.DefaultSpeciesSet,
+        best_genome: neat.DefaultGenome,
+    ) -> GenerationRow:
+        scores: list[float] = [
+            genome.fitness  # pyright: ignore[reportAssignmentType]
+            for genome in population.values()
+        ]
+        nodes, connections = best_genome.size()
+        return GenerationRow(
+            generation=self._generation,
+            best_fitness=best_genome.fitness,  # pyright: ignore[reportArgumentType]
+            mean_fitness=mean(scores),
+            species=len(species.species),
+            champion_nodes=nodes,
+            champion_connections=connections,
+            seconds=time.perf_counter() - self._start,
+        )
+
+
+class ProgressReporter(GenerationTimer):
+    """Uma linha por geração: nota máxima e média, espécies e tempo."""
+
     def post_evaluate(
         self,
         config: neat.Config,
@@ -73,15 +148,31 @@ class ProgressReporter(BaseReporter):
         species: neat.DefaultSpeciesSet,
         best_genome: neat.DefaultGenome,
     ) -> None:
-        scores: list[float] = [
-            genome.fitness  # pyright: ignore[reportAssignmentType]
-            for genome in population.values()
-        ]
+        row = self.summarize(population, species, best_genome)
         print(
-            f"Geração {self._generation}: nota máxima {best_genome.fitness:.3f}, "
-            f"média {mean(scores):.3f}, {len(species.species)} espécies, "
-            f"{time.perf_counter() - self._start:.1f} s",
+            f"Geração {row.generation}: nota máxima {row.best_fitness:.3f}, "
+            f"média {row.mean_fitness:.3f}, {row.species} espécies, {row.seconds:.1f} s",
             flush=True,
+        )
+
+
+class GenerationsReporter(GenerationTimer):
+    """Grava a linha de cada geração em `generations.csv`: os números da linha de progresso e
+    o tamanho da rede do campeão."""
+
+    def __init__(self, run: RunDir) -> None:
+        super().__init__()
+        self._run = run
+
+    def post_evaluate(
+        self,
+        config: neat.Config,
+        population: dict[int, neat.DefaultGenome],
+        species: neat.DefaultSpeciesSet,
+        best_genome: neat.DefaultGenome,
+    ) -> None:
+        write_generation(
+            self._run.generations_csv_path, self.summarize(population, species, best_genome)
         )
 
 
@@ -179,6 +270,7 @@ def train(
     print(f"Execução em: {run.root} (seed {settings.seed}, {phase.describe()})", flush=True)
 
     population.add_reporter(ProgressReporter())
+    population.add_reporter(GenerationsReporter(run))
     population.add_reporter(
         neat.Checkpointer(1, filename_prefix=str(run.checkpoints_dir / CHECKPOINT_PREFIX))
     )
