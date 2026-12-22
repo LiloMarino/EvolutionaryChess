@@ -23,7 +23,6 @@
 | **N3** | — | Jogar contra o bot numa tela bonita | — | [F18](#f18), [F20](#f20) | — | — | — |
 | **N4** | — | Rever as partidas que os bots jogaram | — | [F14](#f14) | — | — | — |
 | **N5** | — | Saber qual modelagem faz o bot evoluir melhor | — | [F15](#f15), [F16](#f16), [F17](#f17), [F21](#f21), [F22](#f22) | — | — | — |
-| [**F12**](#f12) | Feature | MaterialPlayer | M6 | — | Baixo | Bom | ⏳ |
 | [**F13**](#f13) | Feature | StockfishPlayer com força limitada | M6 | — | Médio | Médio | ⏳ |
 | [**F14**](#f14) | Feature | Rever partidas na tela web | — | — | Médio | Médio | 💤 |
 | [**F15**](#f15) | Spike | Saída de 3–4 números: a rede aponta a jogada direto | — | — | — | — | 🔍 |
@@ -34,7 +33,7 @@
 | [**F20**](#f20) | Feature | Ajuste fino com partidas contra pessoas | — | — | — | — | 🔍 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (8 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (9 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -44,6 +43,7 @@
 | **D4** | — | Entrada: 64 números, um por casa, do ponto de vista de quem escolhe | — | [F16](#f16) | — | — | ✅ |
 | **D5** | — | Nota de cada partida: mate vale tudo, material decide a partida cortada | — | — | — | — | ✅ |
 | **D6** | — | Motor: NEAT primeiro | — | [F17](#f17) | — | — | ✅ |
+| [**F12**](#f12) | Feature | MaterialPlayer | M6 | — | — | — | ✅ |
 | [**F21**](#f21) | Feature | Presets de mutação e fases no treino | M5 | — | — | — | ✅ |
 | [**F22**](#f22) | Feature | Notebook de análise de execuções | M5 | — | — | — | ✅ |
 
@@ -57,7 +57,6 @@
 
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [**F12**](#f12) | Feature | MaterialPlayer | M6 · 1º | 0 | Baixo | Bom | ⏳ |
 | [**F13**](#f13) | Feature | StockfishPlayer com força limitada | M6 · 2º | 0 | Médio | Médio | ⏳ |
 | [**F15**](#f15) | Spike | Saída de 3–4 números: a rede aponta a jogada direto | — | 0 | — | — | 🔍 |
 | [**F17**](#f17) | Spike | EvoX numa rede de forma fixa | — | 0 | — | — | 🔍 |
@@ -86,11 +85,11 @@
 >
 > **Serve:** N2
 >
-> **Progresso:** 0/2 concluídos
+> **Progresso:** 1/2 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [**F12**](#f12) | Feature | MaterialPlayer | — | ⏳ Pendente |
+| 1 | [**F12**](#f12) | Feature | MaterialPlayer | — | ✅ Concluído |
 | 2 | [**F13**](#f13) | Feature | StockfishPlayer com força limitada | — | ⏳ Pendente |
 
 ### Sem marco
@@ -109,11 +108,7 @@
 
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **F12** | Feature | MaterialPlayer | N2 | — | M6 | — | Baixo | Baixo | Médio | Bom |
 | **F13** | Feature | StockfishPlayer com força limitada | N2 | — | M6 | — | Médio | Médio | Médio | Médio |
-
-<a id="f12"></a>
-**F12 — MaterialPlayer.** Adversário fixo intermediário para a régua: aplica cada jogada legal e escolhe a que deixa a maior diferença de material (peão 1, cavalo 3, bispo 3, torre 5, dama 9), com sorteio entre as empatadas. Entra como segundo degrau da régua da F8 (aleatório → material), mais difícil de saturar que o aleatório.
 
 <a id="f13"></a>
 **F13 — StockfishPlayer com força limitada.** Usa o Stockfish (motor de xadrez gratuito) pelo `chess.engine` do python-chess, com `UCI_LimitStrength` e `UCI_Elo` no mínimo (cerca de 1320) ou `Skill Level` baixo e pouco tempo por lance. Entra na liga da F11 como segunda âncora, com Elo conhecido: o Elo do campeão passa a ser comparável com o de pessoas.
@@ -166,8 +161,12 @@
 
 | ID | Tipo | Resumo | Serve | D# | Marco |
 | --- | --- | --- | --- | --- | --- |
+| **F12** | Feature | MaterialPlayer | N2 | — | M6 |
 | **F21** | Feature | Presets de mutação e fases no treino | N5 | — | M5 |
 | **F22** | Feature | Notebook de análise de execuções | N2, N5 | — | M5 |
+
+<a id="f12"></a>
+**F12 — MaterialPlayer.** `MaterialPlayer` (em `evochess/players/`) aplica cada jogada legal e escolhe a que deixa a maior vantagem de material para quem joga (peão 1, cavalo 3, bispo 3, torre 5, dama 9; xeque-mate vence qualquer captura), com sorteio reproduzível entre as empatadas. A tabela de material passou para `evochess/material.py`, usada também pela nota da partida cortada. Na régua, o campeão de cada geração joga `--ruler-games` partidas contra o aleatório e o mesmo número, com as mesmas aberturas, contra o MaterialPlayer; o resultado vai para `ruler_material.csv` e `ruler_material.png`, no formato do `ruler.csv`, que não mudou (o resultado contra o aleatório é igual ao de antes para a mesma semente). O notebook mostra as duas curvas e compara a régua do material entre execuções. Limitação: a régua passou a custar o dobro de partidas por geração.
 
 <a id="f21"></a>
 **F21 — Presets de mutação e fases no treino.** O `evochess-train` ganhou `--preset` (explore e refine, em `evochess/training/presets/`, só com as chaves que diferem do `neat_config.ini`), `--set chave=valor` repetível e `--new-phase` no `--resume`. A ordem é base, preset, `--set`; chave inexistente é recusada com a lista das válidas, e `num_inputs`, `num_outputs`, `pop_size` e `seed` são recusadas dizendo de onde vêm. Cada execução grava `phases.json` (geração de início, preset, cópia dos valores do preset e `--set` de cada fase); retomar com preset ou `--set` diferentes da fase atual é recusado mostrando gravado × pedido, e `--new-phase` abre a fase na geração do checkpoint e passa o config dela ao `restore_checkpoint`. Execução antiga retoma como fase única sem preset. Lógica em `neat_setup.py` (montagem do config da fase) e `run_dir.py` (fases); guia em `docs/TRAINING.md`. Limitação: os números dos presets são um ponto de partida, sem treino longo que os compare.
