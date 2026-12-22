@@ -9,6 +9,7 @@ import pytest
 from nbclient import NotebookClient
 
 from evochess import analysis
+from evochess.training import ruler
 from evochess.training.ruler import read_rows
 from evochess.training.run_dir import RunDir
 from evochess.training.train import main
@@ -93,6 +94,37 @@ def test_load_run_keeps_the_last_ruler_row_of_each_generation(runs_dir: Path):
     assert [row.generation for row in run.ruler] == [0, 1, 2, 3]
 
 
+def test_load_run_reads_the_ruler_against_material(runs_dir: Path):
+    run = analysis.load_run(runs_dir / NEW_RUN)
+    # O mesmo retomar regrava a geração 2 do ruler_material.csv sem repeti-la.
+    written = [row.generation for row in read_rows(run.run.ruler_material_csv_path)]
+    assert written == [0, 1, 2, 3]
+    assert [row.generation for row in run.ruler_material] == [0, 1, 2, 3]
+    assert all(row.games == 2 for row in run.ruler_material)
+
+
+def test_load_run_without_the_ruler_against_material(runs_dir: Path, tmp_path: Path):
+    # Execuções gravadas antes da régua contra o MaterialPlayer não têm o ruler_material.csv.
+    copy = Path(shutil.copytree(runs_dir / OLD_RUN, tmp_path / OLD_RUN))
+    RunDir(copy).ruler_material_csv_path.unlink()
+    run = analysis.load_run(copy)
+    assert run.ruler_material == []
+    assert [row.generation for row in run.ruler] == [0, 1]
+    labels = analysis.plot_ruler(run).get_legend_handles_labels()[1]
+    assert labels == ["Contra o RandomPlayer", ruler.CHANCE_LABEL]
+    compared = analysis.plot_compare_ruler_material([run])
+    assert len(compared.texts) == 1
+
+
+def test_ruler_plot_shows_both_opponents(runs_dir: Path):
+    ax = analysis.plot_ruler(analysis.load_run(runs_dir / NEW_RUN))
+    assert ax.get_legend_handles_labels()[1] == [
+        "Contra o RandomPlayer",
+        "Contra o MaterialPlayer",
+        ruler.CHANCE_LABEL,
+    ]
+
+
 def test_load_run_dedups_the_ruler_of_runs_saved_with_repeated_generations(
     runs_dir: Path, tmp_path: Path
 ):
@@ -159,6 +191,7 @@ def test_plots_mark_the_phase_changes(runs_dir: Path):
     ("plot", "has_data"),
     [
         (analysis.plot_compare_ruler, lambda run: bool(run.ruler)),
+        (analysis.plot_compare_ruler_material, lambda run: bool(run.ruler_material)),
         (analysis.plot_compare_elo, lambda run: bool(run.elo)),
     ],
 )
@@ -196,5 +229,5 @@ def test_notebook_runs_on_a_small_run(runs_dir: Path, monkeypatch: pytest.Monkey
     assert f"analisando {NEW_RUN}" in text
     assert "fase desde a geração 2, preset refine" in text
     images = [output for output in outputs if "image/png" in output.get("data", {})]
-    # Torneio, espécies e tamanho, régua, Elo e comparação.
-    assert len(images) == 5
+    # Torneio, espécies e tamanho, régua, Elo, comparação das réguas e comparação do Elo.
+    assert len(images) == 6

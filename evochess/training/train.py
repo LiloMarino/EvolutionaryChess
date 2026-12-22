@@ -350,7 +350,8 @@ def _parser() -> argparse.ArgumentParser:
         type=int,
         default=None,
         help=(
-            "partidas do campeão contra o RandomPlayer a cada geração, número par "
+            "partidas do campeão contra cada adversário da régua (RandomPlayer e "
+            "MaterialPlayer) a cada geração, número par "
             f"(padrão: {DEFAULT_RULER_GAMES})"
         ),
     )

@@ -25,7 +25,7 @@ Elas valem só na criação da execução; ao retomar, os valores são os gravad
 | `--hall-games` | dessas partidas, quantas são contra campeões de gerações passadas | 4 |
 | `--hall-size` | quantos campeões antigos são sorteados por geração | 10 |
 | `--max-plies` | limite de lances por partida | 200 |
-| `--ruler-games` | partidas do campeão contra o jogador aleatório, a régua | 20 |
+| `--ruler-games` | partidas do campeão contra cada adversário da régua (o jogador aleatório e o de material), com as mesmas aberturas | 20 |
 | `--league-every` | a cada quantas gerações o campeão joga a liga com Elo (0 desliga) | 5 |
 | `--league-opponents` | campeões antigos enfrentados em cada rodada da liga | 8 |
 | `--league-games` | partidas contra cada adversário da liga | 6 |
@@ -100,6 +100,7 @@ No exemplo, as gerações 0 a 49 rodam com o explore e as gerações 50 a 99 com
 | `champions/` | o campeão de cada geração, que a tela de jogo (`evochess-play`) carrega |
 | `generations.csv` | uma linha por geração: nota máxima e média do torneio, espécies, nós e conexões do campeão e o tempo da geração |
 | `ruler.csv` e `ruler.png` | a régua: o campeão contra o jogador aleatório, geração a geração |
+| `ruler_material.csv` e `ruler_material.png` | o segundo degrau da régua: o campeão contra o jogador de material, que faz a jogada que deixa mais material para ele, no mesmo formato |
 | `league.csv`, `elo.csv` e `elo.png` | a liga de campeões e o Elo de cada um |
 
 O `phases.json` guarda uma cópia dos valores do preset do momento em que a fase abriu: mudar o
@@ -107,7 +108,8 @@ arquivo do preset depois não muda uma fase já gravada. Uma execução criada a
 `phases.json`) retoma como uma fase só, sem preset.
 
 Ao retomar de um checkpoint, as gerações dele em diante são jogadas de novo: o
-`generations.csv`, o `ruler.csv` e o `league.csv` trocam as linhas dessas gerações pelas novas.
+`generations.csv`, o `ruler.csv`, o `ruler_material.csv` e o `league.csv` trocam as linhas dessas
+gerações pelas novas.
 
 ## Analisar as execuções
 
@@ -127,9 +129,10 @@ defina a variável de ambiente `EVOCHESS_RUNS` antes de abrir o Jupyter. As seç
    geração, então não mostra sozinha se o bot ficou mais forte.
 3. **Espécies e tamanho da rede**: quantas espécies há e quantos nós e conexões tem a rede do
    campeão.
-4. **A régua**: os pontos do campeão contra o jogador aleatório, geração a geração.
+4. **A régua**: os pontos do campeão contra o jogador aleatório e contra o de material, geração
+   a geração.
 5. **O Elo da liga**: o Elo de cada campeão da liga, com o jogador aleatório em 0.
-6. **Comparar execuções**: a régua e o Elo de várias execuções lado a lado.
+6. **Comparar execuções**: as duas réguas e o Elo de várias execuções lado a lado.
 
 Os gráficos de uma execução marcam com uma linha pontilhada onde cada fase começa. Uma execução
 antiga sem `generations.csv`, ou com a liga desligada, mostra só as seções que têm dado.

@@ -18,6 +18,8 @@ PHASES_NAME = "phases.json"
 GENERATIONS_CSV_NAME = "generations.csv"
 RULER_CSV_NAME = "ruler.csv"
 RULER_PLOT_NAME = "ruler.png"
+RULER_MATERIAL_CSV_NAME = "ruler_material.csv"
+RULER_MATERIAL_PLOT_NAME = "ruler_material.png"
 LEAGUE_CSV_NAME = "league.csv"
 ELO_CSV_NAME = "elo.csv"
 ELO_PLOT_NAME = "elo.png"
@@ -28,7 +30,7 @@ CHAMPIONS_DIR = "champions"
 @dataclass(frozen=True)
 class RunDir:
     """`<out-dir>/<timestamp>/`: config base, fases, checkpoints, um campeão por geração, a
-    linha de cada geração, régua e liga."""
+    linha de cada geração, régua (contra o aleatório e contra o material) e liga."""
 
     root: Path
 
@@ -55,6 +57,14 @@ class RunDir:
     @property
     def ruler_plot_path(self) -> Path:
         return self.root / RULER_PLOT_NAME
+
+    @property
+    def ruler_material_csv_path(self) -> Path:
+        return self.root / RULER_MATERIAL_CSV_NAME
+
+    @property
+    def ruler_material_plot_path(self) -> Path:
+        return self.root / RULER_MATERIAL_PLOT_NAME
 
     @property
     def league_csv_path(self) -> Path:
