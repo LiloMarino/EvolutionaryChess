@@ -32,10 +32,9 @@
 | [**F18**](#f18) | Feature | Bot fala UCI | — | — | Médio | Bom | 💤 |
 | [**F19**](#f19) | Feature | Olhar 2 lances à frente (minimax) | — | — | Médio | Bom | 💤 |
 | [**F20**](#f20) | Feature | Ajuste fino com partidas contra pessoas | — | — | — | — | 🔍 |
-| [**F22**](#f22) | Feature | Notebook de análise de execuções | M5 | — | Médio | Bom | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (7 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (8 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -46,6 +45,7 @@
 | **D5** | — | Nota de cada partida: mate vale tudo, material decide a partida cortada | — | — | — | — | ✅ |
 | **D6** | — | Motor: NEAT primeiro | — | [F17](#f17) | — | — | ✅ |
 | [**F21**](#f21) | Feature | Presets de mutação e fases no treino | M5 | — | — | — | ✅ |
+| [**F22**](#f22) | Feature | Notebook de análise de execuções | M5 | — | — | — | ✅ |
 
 </details>
 
@@ -57,7 +57,6 @@
 
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [**F22**](#f22) | Feature | Notebook de análise de execuções | M5 · 2º | 0 | Médio | Bom | ⏳ |
 | [**F12**](#f12) | Feature | MaterialPlayer | M6 · 1º | 0 | Baixo | Bom | ⏳ |
 | [**F13**](#f13) | Feature | StockfishPlayer com força limitada | M6 · 2º | 0 | Médio | Médio | ⏳ |
 | [**F15**](#f15) | Spike | Saída de 3–4 números: a rede aponta a jogada direto | — | 0 | — | — | 🔍 |
@@ -74,12 +73,12 @@
 >
 > **Serve:** N2, N5
 >
-> **Progresso:** 1/2 concluídos
+> **Progresso:** 2/2 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [**F21**](#f21) | Feature | Presets de mutação e fases no treino | — | ✅ Concluído |
-| 2 | [**F22**](#f22) | Feature | Notebook de análise de execuções | [F21](#f21) | ⏳ Pendente |
+| 2 | [**F22**](#f22) | Feature | Notebook de análise de execuções | — | ✅ Concluído |
 
 ### M6 — Régua mais dura
 
@@ -112,16 +111,12 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F12** | Feature | MaterialPlayer | N2 | — | M6 | — | Baixo | Baixo | Médio | Bom |
 | **F13** | Feature | StockfishPlayer com força limitada | N2 | — | M6 | — | Médio | Médio | Médio | Médio |
-| **F22** | Feature | Notebook de análise de execuções | N2, N5 | — | M5 | [F21](#f21) | Médio | Baixo | Alto | Bom |
 
 <a id="f12"></a>
 **F12 — MaterialPlayer.** Adversário fixo intermediário para a régua: aplica cada jogada legal e escolhe a que deixa a maior diferença de material (peão 1, cavalo 3, bispo 3, torre 5, dama 9), com sorteio entre as empatadas. Entra como segundo degrau da régua da F8 (aleatório → material), mais difícil de saturar que o aleatório.
 
 <a id="f13"></a>
 **F13 — StockfishPlayer com força limitada.** Usa o Stockfish (motor de xadrez gratuito) pelo `chess.engine` do python-chess, com `UCI_LimitStrength` e `UCI_Elo` no mínimo (cerca de 1320) ou `Skill Level` baixo e pouco tempo por lance. Entra na liga da F11 como segunda âncora, com Elo conhecido: o Elo do campeão passa a ser comparável com o de pessoas.
-
-<a id="f22"></a>
-**F22 — Notebook de análise de execuções.** Como no Function-Predictor: um notebook só, `notebooks/analysis.ipynb`, que não treina; lê execuções salvas em `runs/` e mostra cada uma e a comparação entre elas. A lógica mora em `evochess/analysis.py` (carregar a execução, montar as tabelas e os gráficos) e o notebook só chama e explica, em português simples. Para ter a curva de cada geração, o treino passa a gravar `generations.csv` (nota máxima e média, espécies, nós e conexões do campeão, segundos), ao lado dos `ruler.csv`, `league.csv` e `elo.csv` que já existem; execução antiga sem esse arquivo mostra só o resto. Seções: parâmetros e fases da execução (F21), nota do torneio, espécies e tamanho da rede por geração com as trocas de fase marcadas, régua contra o aleatório, Elo da liga, e a comparação de várias execuções (régua e Elo lado a lado, eixo em gerações). O notebook vai para o git sem saídas, e um teste roda o notebook numa execução pequena gerada no próprio teste e confere que ele está limpo. `notebook` entra no grupo dev. Serve N2 e N5.
 
 ---
 
@@ -172,9 +167,13 @@
 | ID | Tipo | Resumo | Serve | D# | Marco |
 | --- | --- | --- | --- | --- | --- |
 | **F21** | Feature | Presets de mutação e fases no treino | N5 | — | M5 |
+| **F22** | Feature | Notebook de análise de execuções | N2, N5 | — | M5 |
 
 <a id="f21"></a>
 **F21 — Presets de mutação e fases no treino.** O `evochess-train` ganhou `--preset` (explore e refine, em `evochess/training/presets/`, só com as chaves que diferem do `neat_config.ini`), `--set chave=valor` repetível e `--new-phase` no `--resume`. A ordem é base, preset, `--set`; chave inexistente é recusada com a lista das válidas, e `num_inputs`, `num_outputs`, `pop_size` e `seed` são recusadas dizendo de onde vêm. Cada execução grava `phases.json` (geração de início, preset, cópia dos valores do preset e `--set` de cada fase); retomar com preset ou `--set` diferentes da fase atual é recusado mostrando gravado × pedido, e `--new-phase` abre a fase na geração do checkpoint e passa o config dela ao `restore_checkpoint`. Execução antiga retoma como fase única sem preset. Lógica em `neat_setup.py` (montagem do config da fase) e `run_dir.py` (fases); guia em `docs/TRAINING.md`. Limitação: os números dos presets são um ponto de partida, sem treino longo que os compare.
+
+<a id="f22"></a>
+**F22 — Notebook de análise de execuções.** `notebooks/analysis.ipynb` não treina: lê as execuções de `runs/` (ou de `EVOCHESS_RUNS`) e mostra os parâmetros e as fases, a nota máxima e média do torneio, as espécies e o tamanho da rede do campeão, a régua contra o aleatório, o Elo da liga e a comparação de várias execuções (régua e Elo lado a lado), com as trocas de fase marcadas nos gráficos. A lógica mora em `evochess/analysis.py`; o treino passou a gravar `generations.csv` (nota máxima e média, espécies, nós e conexões do campeão, segundos), regravado sem duplicar ao retomar. Execução antiga sem esse arquivo, ou com a liga desligada, mostra uma frase no lugar do gráfico. O notebook vai para o git sem saídas, e um teste o executa inteiro com nbclient (cerca de 3 s) e confere que ele está limpo; `notebook` entrou no grupo dev. Limitação: o Elo de execuções diferentes só compartilha a âncora (aleatório = 0), então a comparação de Elo entre elas é aproximada.
 
 ---
 
