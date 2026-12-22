@@ -32,11 +32,10 @@
 | [**F18**](#f18) | Feature | Bot fala UCI | — | — | Médio | Bom | 💤 |
 | [**F19**](#f19) | Feature | Olhar 2 lances à frente (minimax) | — | — | Médio | Bom | 💤 |
 | [**F20**](#f20) | Feature | Ajuste fino com partidas contra pessoas | — | — | — | — | 🔍 |
-| [**F21**](#f21) | Feature | Presets de mutação e fases no treino | M5 | — | Médio | Bom | ⏳ |
 | [**F22**](#f22) | Feature | Notebook de análise de execuções | M5 | — | Médio | Bom | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (6 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (7 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -46,6 +45,7 @@
 | **D4** | — | Entrada: 64 números, um por casa, do ponto de vista de quem escolhe | — | [F16](#f16) | — | — | ✅ |
 | **D5** | — | Nota de cada partida: mate vale tudo, material decide a partida cortada | — | — | — | — | ✅ |
 | **D6** | — | Motor: NEAT primeiro | — | [F17](#f17) | — | — | ✅ |
+| [**F21**](#f21) | Feature | Presets de mutação e fases no treino | M5 | — | — | — | ✅ |
 
 </details>
 
@@ -57,7 +57,7 @@
 
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [**F21**](#f21) | Feature | Presets de mutação e fases no treino | M5 · 1º | 1 | Médio | Bom | ⏳ |
+| [**F22**](#f22) | Feature | Notebook de análise de execuções | M5 · 2º | 0 | Médio | Bom | ⏳ |
 | [**F12**](#f12) | Feature | MaterialPlayer | M6 · 1º | 0 | Baixo | Bom | ⏳ |
 | [**F13**](#f13) | Feature | StockfishPlayer com força limitada | M6 · 2º | 0 | Médio | Médio | ⏳ |
 | [**F15**](#f15) | Spike | Saída de 3–4 números: a rede aponta a jogada direto | — | 0 | — | — | 🔍 |
@@ -74,11 +74,11 @@
 >
 > **Serve:** N2, N5
 >
-> **Progresso:** 0/2 concluídos
+> **Progresso:** 1/2 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [**F21**](#f21) | Feature | Presets de mutação e fases no treino | — | ⏳ Pendente |
+| 1 | [**F21**](#f21) | Feature | Presets de mutação e fases no treino | — | ✅ Concluído |
 | 2 | [**F22**](#f22) | Feature | Notebook de análise de execuções | [F21](#f21) | ⏳ Pendente |
 
 ### M6 — Régua mais dura
@@ -112,7 +112,6 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F12** | Feature | MaterialPlayer | N2 | — | M6 | — | Baixo | Baixo | Médio | Bom |
 | **F13** | Feature | StockfishPlayer com força limitada | N2 | — | M6 | — | Médio | Médio | Médio | Médio |
-| **F21** | Feature | Presets de mutação e fases no treino | N5 | — | M5 | — | Médio | Baixo | Médio | Bom |
 | **F22** | Feature | Notebook de análise de execuções | N2, N5 | — | M5 | [F21](#f21) | Médio | Baixo | Alto | Bom |
 
 <a id="f12"></a>
@@ -120,9 +119,6 @@
 
 <a id="f13"></a>
 **F13 — StockfishPlayer com força limitada.** Usa o Stockfish (motor de xadrez gratuito) pelo `chess.engine` do python-chess, com `UCI_LimitStrength` e `UCI_Elo` no mínimo (cerca de 1320) ou `Skill Level` baixo e pouco tempo por lance. Entra na liga da F11 como segunda âncora, com Elo conhecido: o Elo do campeão passa a ser comparável com o de pessoas.
-
-<a id="f21"></a>
-**F21 — Presets de mutação e fases no treino.** Traz o jeito de configurar do Function-Predictor para o `evochess-train`. O `neat_config.ini` continua sendo a base, e `evochess/training/presets/` ganha `explore.ini` e `refine.ini`, cada um só com as chaves que diferem da base e a primeira linha descrevendo o preset. **explore** (estrutura mexendo muito): força de mutação de peso e bias 1,0, `conn_add_prob` 0,7, `conn_delete_prob` 0,3, `node_add_prob` 0,4, `node_delete_prob` 0,1. **refine** (estrutura quase parada, ajuste fino dos pesos, para depois de explorar): força 0,1, sem substituição de peso e bias, `conn_add_prob`/`conn_delete_prob` 0,05, `node_add_prob`/`node_delete_prob` 0,02, `max_stagnation` 50. A população não entra nos presets: continua no `--population` (padrão 200) e travada na execução. Flags novas: `--preset NOME` e `--set chave=valor` (repetível; recusa chave que não existe na base e as fixadas pelo tabuleiro e pela execução: `num_inputs`, `num_outputs`, `pop_size`). Ordem: base, preset, `--set`. Cada execução grava `phases.json`, uma fase por trecho (geração de início, preset, cópia das chaves do preset lidas quando a fase abriu, `--set`). No `--resume`, pedir preset ou `--set` diferentes da fase atual é recusado mostrando o gravado e o pedido; `--new-phase` abre uma fase nova na geração do checkpoint só com o que o comando pede, e o config da fase vai para o `Checkpointer.restore_checkpoint`. Execução gravada antes disso vira uma fase única sem preset. Módulos: `neat_setup.py` (montar o config da fase), `run_dir.py` (fases), `train.py` (CLI). Testes: montagem do config, recusa de chave inválida, retomada com e sem `--new-phase` em escala pequena. O guia `docs/TRAINING.md` explica os comandos. Serve N5.
 
 <a id="f22"></a>
 **F22 — Notebook de análise de execuções.** Como no Function-Predictor: um notebook só, `notebooks/analysis.ipynb`, que não treina; lê execuções salvas em `runs/` e mostra cada uma e a comparação entre elas. A lógica mora em `evochess/analysis.py` (carregar a execução, montar as tabelas e os gráficos) e o notebook só chama e explica, em português simples. Para ter a curva de cada geração, o treino passa a gravar `generations.csv` (nota máxima e média, espécies, nós e conexões do campeão, segundos), ao lado dos `ruler.csv`, `league.csv` e `elo.csv` que já existem; execução antiga sem esse arquivo mostra só o resto. Seções: parâmetros e fases da execução (F21), nota do torneio, espécies e tamanho da rede por geração com as trocas de fase marcadas, régua contra o aleatório, Elo da liga, e a comparação de várias execuções (régua e Elo lado a lado, eixo em gerações). O notebook vai para o git sem saídas, e um teste roda o notebook numa execução pequena gerada no próprio teste e confere que ele está limpo. `notebook` entra no grupo dev. Serve N2 e N5.
@@ -173,7 +169,12 @@
 
 ## ✅ Concluído
 
-> Nenhum item neste status.
+| ID | Tipo | Resumo | Serve | D# | Marco |
+| --- | --- | --- | --- | --- | --- |
+| **F21** | Feature | Presets de mutação e fases no treino | N5 | — | M5 |
+
+<a id="f21"></a>
+**F21 — Presets de mutação e fases no treino.** O `evochess-train` ganhou `--preset` (explore e refine, em `evochess/training/presets/`, só com as chaves que diferem do `neat_config.ini`), `--set chave=valor` repetível e `--new-phase` no `--resume`. A ordem é base, preset, `--set`; chave inexistente é recusada com a lista das válidas, e `num_inputs`, `num_outputs`, `pop_size` e `seed` são recusadas dizendo de onde vêm. Cada execução grava `phases.json` (geração de início, preset, cópia dos valores do preset e `--set` de cada fase); retomar com preset ou `--set` diferentes da fase atual é recusado mostrando gravado × pedido, e `--new-phase` abre a fase na geração do checkpoint e passa o config dela ao `restore_checkpoint`. Execução antiga retoma como fase única sem preset. Lógica em `neat_setup.py` (montagem do config da fase) e `run_dir.py` (fases); guia em `docs/TRAINING.md`. Limitação: os números dos presets são um ponto de partida, sem treino longo que os compare.
 
 ---
 
