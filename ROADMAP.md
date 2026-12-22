@@ -10,7 +10,7 @@
 >
 > **Arquivo morto:** [DECISIONS_ARCHIVE.md](DECISIONS_ARCHIVE.md) — itens encerrados saem dos dois documentos pra lá, inteiros. Consulta por ID.
 >
-> **Última mudança (2026-12-22):** Marcos M5 (padronização com o Function-Predictor: presets, fases e notebook) e M6 (régua mais dura: F12 e F13) planejados.
+> **Última mudança (2026-12-22):** Decidido o Stockfish como âncora única do Elo (1320) e a F14 entrou no marco da régua.
 
 ## Glossário
 
@@ -24,7 +24,7 @@
 | **N4** | — | Rever as partidas que os bots jogaram | — | [F14](#f14) | — | — | — |
 | **N5** | — | Saber qual modelagem faz o bot evoluir melhor | — | [F15](#f15), [F16](#f16), [F17](#f17), [F21](#f21), [F22](#f22) | — | — | — |
 | [**F13**](#f13) | Feature | StockfishPlayer com força limitada | M6 | — | Médio | Médio | ⏳ |
-| [**F14**](#f14) | Feature | Rever partidas na tela web | — | — | Médio | Médio | 💤 |
+| [**F14**](#f14) | Feature | Rever partidas na tela web | M6 | — | Médio | Médio | ⏳ |
 | [**F15**](#f15) | Spike | Saída de 3–4 números: a rede aponta a jogada direto | — | — | — | — | 🔍 |
 | [**F16**](#f16) | Spike | Comparar representações de entrada | — | — | Médio | Bom | 💤 |
 | [**F17**](#f17) | Spike | EvoX numa rede de forma fixa | — | — | — | — | 🔍 |
@@ -58,6 +58,7 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F13**](#f13) | Feature | StockfishPlayer com força limitada | M6 · 2º | 0 | Médio | Médio | ⏳ |
+| [**F14**](#f14) | Feature | Rever partidas na tela web | M6 · 3º | 0 | Médio | Médio | ⏳ |
 | [**F15**](#f15) | Spike | Saída de 3–4 números: a rede aponta a jogada direto | — | 0 | — | — | 🔍 |
 | [**F17**](#f17) | Spike | EvoX numa rede de forma fixa | — | 0 | — | — | 🔍 |
 | [**F20**](#f20) | Feature | Ajuste fino com partidas contra pessoas | — | 0 | — | — | 🔍 |
@@ -85,12 +86,13 @@
 >
 > **Serve:** N2
 >
-> **Progresso:** 1/2 concluídos
+> **Progresso:** 1/3 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [**F12**](#f12) | Feature | MaterialPlayer | — | ✅ Concluído |
 | 2 | [**F13**](#f13) | Feature | StockfishPlayer com força limitada | — | ⏳ Pendente |
+| 3 | [**F14**](#f14) | Feature | Rever partidas na tela web | — | ⏳ Pendente |
 
 ### Sem marco
 
@@ -109,9 +111,13 @@
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F13** | Feature | StockfishPlayer com força limitada | N2 | — | M6 | — | Médio | Médio | Médio | Médio |
+| **F14** | Feature | Rever partidas na tela web | N4 | — | M6 | — | Médio | Baixo | Baixo | Médio |
 
 <a id="f13"></a>
-**F13 — StockfishPlayer com força limitada.** Usa o Stockfish (motor de xadrez gratuito) pelo `chess.engine` do python-chess, com `UCI_LimitStrength` e `UCI_Elo` no mínimo (cerca de 1320) ou `Skill Level` baixo e pouco tempo por lance. Entra na liga da F11 como segunda âncora, com Elo conhecido: o Elo do campeão passa a ser comparável com o de pessoas.
+**F13 — StockfishPlayer com força limitada.** Usa o Stockfish (motor de xadrez gratuito, instalado à parte) pelo `chess.engine` do python-chess, com `UCI_LimitStrength` ligado, `UCI_Elo` 1320 (o mínimo do Stockfish 16) e pouco tempo por lance (`--stockfish-time`, padrão 0,1 s). Entra na liga como jogador fixo e **âncora única**: vale 1320 fixo, e o aleatório e o MaterialPlayer entram na liga com Elo livre, como ponte entre o acaso e o Stockfish. Assim o Elo do campeão passa a ser comparável com o de pessoas. Opcional: `--stockfish CAMINHO` (ou `EVOCHESS_STOCKFISH`, ou `stockfish` no PATH) liga; sem Stockfish, a âncora continua o aleatório em 0. O Elo pedido fica gravado na execução e travado no `--resume`; o caminho do executável pode mudar entre máquinas. Os Elos dos jogadores fixos vão para um CSV próprio e aparecem no notebook como linhas de referência. Ressalva: o Stockfish calibra o `UCI_Elo` em partidas mais longas, então com pouco tempo por lance ele joga um pouco abaixo de 1320. Serve N2.
+
+<a id="f14"></a>
+**F14 — Rever partidas na tela web.** Na tela da F9, carregar um PGN salvo (F3) e avançar ou voltar lance a lance, com a lista de lances ao lado. Hoje o PGN já abre em qualquer visualizador (inclusive a análise do lichess), por isso sem prioridade.
 
 ---
 
@@ -138,13 +144,9 @@
 
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **F14** | Feature | Rever partidas na tela web | N4 | — | — | — | Médio | Baixo | Baixo | Médio |
 | **F16** | Spike | Comparar representações de entrada | N5 | D4 | — | — | Médio | Médio | Médio | Bom |
 | **F18** | Feature | Bot fala UCI | N2, N3 | — | — | — | Médio | Baixo | Médio | Bom |
 | **F19** | Feature | Olhar 2 lances à frente (minimax) | N1 | D3 | — | — | Médio | Médio | Médio | Bom |
-
-<a id="f14"></a>
-**F14 — Rever partidas na tela web.** Na tela da F9, carregar um PGN salvo (F3) e avançar ou voltar lance a lance, com a lista de lances ao lado. Hoje o PGN já abre em qualquer visualizador (inclusive a análise do lichess), por isso sem prioridade.
 
 <a id="f16"></a>
 **F16 — Comparar representações de entrada.** Pergunta: os 64 códigos da D4 são a melhor entrada? Candidatos: 768 entradas de 0 ou 1 (uma por casa × tipo de peça, cada peça separada desde o início, rede 12× maior) e entradas resumidas (~20 números: material por tipo, mobilidade, xeque, peões passados, controle do centro). Roda o treino da F7 com cada uma, mesmo orçamento de partidas, e compara pela régua (F8) e pela liga com Elo (F11).
