@@ -107,7 +107,7 @@ arquivo do preset depois não muda uma fase já gravada. Uma execução criada a
 `phases.json`) retoma como uma fase só, sem preset.
 
 Ao retomar de um checkpoint, as gerações dele em diante são jogadas de novo: o
-`generations.csv` e o `league.csv` trocam as linhas dessas gerações pelas novas.
+`generations.csv`, o `ruler.csv` e o `league.csv` trocam as linhas dessas gerações pelas novas.
 
 ## Analisar as execuções
 

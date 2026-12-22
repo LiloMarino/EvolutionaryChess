@@ -42,7 +42,8 @@ class SavedRun:
 
 def load_run(path: Path) -> SavedRun:
     """Lê a execução da pasta `path`. A régua fica com uma linha por geração, a última gravada:
-    retomar de um checkpoint joga de novo as gerações dele e acrescenta outra linha delas."""
+    nas execuções gravadas antes de a régua regravar as gerações retomadas, retomar de um
+    checkpoint acrescentava outra linha das gerações jogadas de novo."""
     run = RunDir(path)
     ruler_rows = ruler.read_rows(run.ruler_csv_path) if run.ruler_csv_path.exists() else []
     latest = {row.generation: row for row in ruler_rows}

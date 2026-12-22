@@ -87,10 +87,22 @@ def test_load_run_reads_every_file(runs_dir: Path):
 
 def test_load_run_keeps_the_last_ruler_row_of_each_generation(runs_dir: Path):
     run = analysis.load_run(runs_dir / NEW_RUN)
-    # Retomar do checkpoint-2 acrescenta outra linha da geração 2 ao ruler.csv.
+    # Retomar do checkpoint-2 regrava a geração 2 do ruler.csv em vez de repeti-la.
     written = [row.generation for row in read_rows(run.run.ruler_csv_path)]
-    assert written == [0, 1, 2, 2, 3]
+    assert written == [0, 1, 2, 3]
     assert [row.generation for row in run.ruler] == [0, 1, 2, 3]
+
+
+def test_load_run_dedups_the_ruler_of_runs_saved_with_repeated_generations(
+    runs_dir: Path, tmp_path: Path
+):
+    # Execuções gravadas antes de a régua regravar as gerações retomadas têm linhas repetidas.
+    copy = Path(shutil.copytree(runs_dir / NEW_RUN, tmp_path / NEW_RUN))
+    csv_path = RunDir(copy).ruler_csv_path
+    lines = csv_path.read_text(encoding="utf-8").splitlines()
+    csv_path.write_text("\n".join([*lines[:3], lines[3], *lines[3:]]) + "\n")
+    assert [row.generation for row in read_rows(csv_path)] == [0, 1, 2, 2, 3]
+    assert [row.generation for row in analysis.load_run(copy).ruler] == [0, 1, 2, 3]
 
 
 def test_load_run_of_an_old_run_without_generations_and_elo(runs_dir: Path):
