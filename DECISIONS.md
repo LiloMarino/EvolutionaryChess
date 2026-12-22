@@ -5,8 +5,8 @@ projeto e as decisões transversais (`D#`) que condicionam os itens. O **o quê*
 (itens `F#` e marcos `M#`) mora no ROADMAP, que é gerado por script. Os dois concordam sempre
 sobre IDs e status: quem muda um `N#`/`D#` aqui espelha no ROADMAP na mesma alteração.
 
-**Última mudança:** roadmap iniciado a partir do README, com as decisões de modelagem (entrada,
-saída, nota da partida, motor e a interface de jogador).
+**Última mudança:** planejados os marcos de padronização com o Function-Predictor (presets de
+mutação, fases e notebook de análise) e da régua mais dura.
 
 ## Contexto
 
