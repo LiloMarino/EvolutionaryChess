@@ -2,6 +2,7 @@
 
 import multiprocessing
 import random
+import threading
 from collections import defaultdict
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
@@ -11,7 +12,7 @@ from multiprocessing.pool import Pool
 import neat
 
 from evochess.match import MatchResult, play_match
-from evochess.players import NetworkPlayer
+from evochess.players import NetworkPlayer, StockfishPlayer
 from evochess.training.neat_setup import create_network
 from evochess.training.run_dir import RunDir, load_champion
 
@@ -178,26 +179,61 @@ def play_pair(
 
 
 @dataclass(frozen=True)
+class StockfishSettings:
+    """Como abrir o Stockfish da liga em cada worker: o executável, o Elo e o tempo por lance."""
+
+    path: str
+    elo: int
+    move_time: float
+
+    def create_player(self) -> StockfishPlayer:
+        return StockfishPlayer(self.path, self.elo, self.move_time)
+
+
+@dataclass(frozen=True)
 class WorkerContext:
-    """O que cada processo worker recebe uma vez: o config das redes e o limite de lances."""
+    """O que cada processo worker recebe uma vez: o config das redes, o limite de lances e,
+    com o Stockfish na liga, como abri-lo."""
 
     config: neat.Config
     max_plies: int
+    stockfish: StockfishSettings | None = None
 
 
 # Estado deste processo worker, montado uma vez por `_init_worker`.
 _worker_context: WorkerContext | None = None
+# O Stockfish deste worker, aberto na primeira partida da liga contra ele.
+_worker_stockfish: StockfishPlayer | None = None
 
 
-def _init_worker(config: neat.Config, max_plies: int) -> None:
+def _init_worker(
+    config: neat.Config, max_plies: int, stockfish: StockfishSettings | None = None
+) -> None:
     global _worker_context
-    _worker_context = WorkerContext(config, max_plies)
+    _worker_context = WorkerContext(config, max_plies, stockfish)
 
 
 def worker_context() -> WorkerContext:
     """Contexto do worker atual; tarefas enviadas ao pool do treino o leem daqui."""
     assert _worker_context is not None
     return _worker_context
+
+
+def worker_stockfish() -> StockfishPlayer:
+    """O Stockfish deste worker: aberto uma vez por processo, na primeira chamada, e fechado
+    quando o worker sai. Um motor por partida custaria a abertura do processo a cada vez."""
+    global _worker_stockfish
+    if _worker_stockfish is None:
+        settings = worker_context().stockfish
+        if settings is None:
+            raise RuntimeError("o pool foi criado sem o Stockfish")
+        _worker_stockfish = settings.create_player()
+        # O motor roda numa thread própria, que não é daemon: ao sair, o interpretador espera as
+        # threads acabarem antes do `atexit` (e dos finalizadores do multiprocessing), então o
+        # worker nunca sairia. `threading._register_atexit` roda antes dessa espera; é o gancho
+        # que o `concurrent.futures` usa para fechar as threads dele.
+        threading._register_atexit(_worker_stockfish.close)  # pyright: ignore[reportAttributeAccessIssue]
+    return _worker_stockfish
 
 
 def _play_pair_task(task: tuple[neat.DefaultGenome, neat.DefaultGenome, int]) -> PairOutcome:
@@ -207,11 +243,28 @@ def _play_pair_task(task: tuple[neat.DefaultGenome, neat.DefaultGenome, int]) ->
 
 
 @contextmanager
-def create_pool(config: neat.Config, workers: int, max_plies: int) -> Iterator[Pool]:
-    """Pool de workers para o treino todo; cada worker recebe a config uma vez."""
+def create_pool(
+    config: neat.Config,
+    workers: int,
+    max_plies: int,
+    stockfish: StockfishSettings | None = None,
+) -> Iterator[Pool]:
+    """Pool de workers para o treino todo; cada worker recebe a config uma vez.
+
+    No fim sem erro, os workers saem sozinhos (`close` e `join`), e cada um fecha o Stockfish que
+    abriu; com erro, o pool é derrubado (`terminate`), e o Stockfish de cada worker sai ao ver a
+    entrada dele fechar."""
     context = multiprocessing.get_context("spawn")
-    with context.Pool(workers, initializer=_init_worker, initargs=(config, max_plies)) as pool:
+    pool = context.Pool(workers, initializer=_init_worker, initargs=(config, max_plies, stockfish))
+    try:
         yield pool
+    except BaseException:
+        pool.terminate()
+        raise
+    else:
+        pool.close()
+    finally:
+        pool.join()
 
 
 class TournamentEvaluator:

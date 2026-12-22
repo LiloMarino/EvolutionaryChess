@@ -23,6 +23,7 @@ RULER_MATERIAL_PLOT_NAME = "ruler_material.png"
 LEAGUE_CSV_NAME = "league.csv"
 ELO_CSV_NAME = "elo.csv"
 ELO_PLOT_NAME = "elo.png"
+ELO_FIXED_CSV_NAME = "elo_fixed.csv"
 CHECKPOINTS_DIR = "checkpoints"
 CHAMPIONS_DIR = "champions"
 
@@ -73,6 +74,10 @@ class RunDir:
     @property
     def elo_csv_path(self) -> Path:
         return self.root / ELO_CSV_NAME
+
+    @property
+    def elo_fixed_csv_path(self) -> Path:
+        return self.root / ELO_FIXED_CSV_NAME
 
     @property
     def elo_plot_path(self) -> Path:
@@ -138,6 +143,11 @@ class TrainingSettings:
     league_every: int = 0
     league_opponents: int = 1
     league_games: int = 2
+    # Padrão dos campos do Stockfish: uma execução gravada sem eles não tem Stockfish na liga, e
+    # a âncora do Elo é o RandomPlayer em 0. O caminho do executável não fica aqui: muda entre
+    # máquinas.
+    stockfish_elo: int | None = None
+    stockfish_time: float | None = None
 
     def save(self, path: Path) -> None:
         path.write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")

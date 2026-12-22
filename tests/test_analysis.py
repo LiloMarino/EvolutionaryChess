@@ -9,7 +9,7 @@ import pytest
 from nbclient import NotebookClient
 
 from evochess import analysis
-from evochess.training import ruler
+from evochess.training import league, ruler
 from evochess.training.ruler import read_rows
 from evochess.training.run_dir import RunDir
 from evochess.training.train import main
@@ -146,6 +146,53 @@ def test_load_run_of_an_old_run_without_generations_and_elo(runs_dir: Path):
     text = analysis.summary(run)
     assert "Liga" in text and "desligada" in text
     assert "0 a 1 (2)" in text
+
+
+def test_load_run_reads_the_elo_of_the_fixed_players(runs_dir: Path):
+    run = analysis.load_run(runs_dir / NEW_RUN)
+    assert run.anchor == league.Anchor(league.FixedPlayer.RANDOM, 0.0)
+    assert [(row.generation, row.player) for row in run.elo_fixed] == [
+        (generation, player)
+        for generation in range(4)
+        for player in (league.RANDOM_NAME, league.MATERIAL_NAME)
+    ]
+    labels = analysis.plot_elo(run).get_legend_handles_labels()[1]
+    assert labels[:2] == ["Campeão da liga", "RandomPlayer (âncora, Elo 0)"]
+    assert labels[2].startswith("MaterialPlayer (Elo ")
+    assert "âncora: RandomPlayer em 0" in analysis.summary(run)
+
+
+def test_run_with_stockfish_is_anchored_at_its_elo(runs_dir: Path, tmp_path: Path):
+    # Uma execução com o Stockfish, montada à mão: o treino com ele precisa do executável.
+    copy = Path(shutil.copytree(runs_dir / NEW_RUN, tmp_path / NEW_RUN))
+    saved = RunDir(copy)
+    data = json.loads(saved.settings_path.read_text(encoding="utf-8"))
+    data.update(stockfish_elo=1320, stockfish_time=0.1)
+    saved.settings_path.write_text(json.dumps(data), encoding="utf-8")
+    league.write_fixed_elo(
+        saved.elo_fixed_csv_path,
+        3,
+        {league.RANDOM_NAME: 500.0, league.MATERIAL_NAME: 800.0, league.STOCKFISH_NAME: 1320.0},
+    )
+    run = analysis.load_run(copy)
+    assert run.anchor == league.Anchor(league.FixedPlayer.STOCKFISH, 1320.0)
+    labels = analysis.plot_elo(run).get_legend_handles_labels()[1]
+    assert labels[1:] == [
+        "RandomPlayer (Elo 500)",
+        "MaterialPlayer (Elo 800)",
+        "Stockfish (âncora, Elo 1320)",
+    ]
+    assert "âncora: Stockfish em 1320 (0,10 s por lance)" in analysis.summary(run)
+
+
+def test_load_run_without_the_elo_of_the_fixed_players(runs_dir: Path, tmp_path: Path):
+    # Execuções gravadas antes do elo_fixed.csv: o gráfico mostra só a âncora.
+    copy = Path(shutil.copytree(runs_dir / NEW_RUN, tmp_path / NEW_RUN))
+    RunDir(copy).elo_fixed_csv_path.unlink()
+    run = analysis.load_run(copy)
+    assert run.elo_fixed == []
+    labels = analysis.plot_elo(run).get_legend_handles_labels()[1]
+    assert labels == ["Campeão da liga", "RandomPlayer (âncora, Elo 0)"]
 
 
 def test_summary_lists_parameters_and_phases(runs_dir: Path):

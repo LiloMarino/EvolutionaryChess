@@ -12,11 +12,13 @@ from dataclasses import astuple, dataclass, fields, replace
 from datetime import datetime
 from pathlib import Path
 
+import chess.engine
 import neat
 from neat.math_util import mean
 from neat.reporting import BaseReporter
 
-from evochess.training.league import LeagueReporter, validate_league
+from evochess.players import StockfishPlayer
+from evochess.training.league import LeagueReporter, validate_league, validate_stockfish
 from evochess.training.neat_setup import (
     InvalidConfig,
     TrainingPhase,
@@ -37,6 +39,7 @@ from evochess.training.run_dir import (
     save_phases,
 )
 from evochess.training.tournament import (
+    StockfishSettings,
     TournamentEvaluator,
     create_pool,
     validate_games_per_bot,
@@ -53,6 +56,12 @@ DEFAULT_HALL_SIZE = 10
 DEFAULT_LEAGUE_EVERY = 5
 DEFAULT_LEAGUE_OPPONENTS = 8
 DEFAULT_LEAGUE_GAMES = 6
+DEFAULT_STOCKFISH_ELO = 1320
+DEFAULT_STOCKFISH_TIME = 0.1
+STOCKFISH_ENV = "EVOCHESS_STOCKFISH"
+# `--stockfish auto` procura o executável no PATH.
+STOCKFISH_AUTO = "auto"
+STOCKFISH_PROGRAM = "stockfish"
 CHECKPOINT_PREFIX = "checkpoint-"
 
 
@@ -234,8 +243,12 @@ def train(
     workers: int,
     resume_from: Path | None = None,
     new_phase: TrainingPhase | None = None,
+    stockfish_path: str | None = None,
 ) -> neat.Population:
     """Roda `generations` gerações; com `resume_from`, continua do checkpoint dele.
+
+    `stockfish_path` é o executável do Stockfish, obrigatório quando a execução tem o Stockfish
+    na liga e ignorado quando não tem: quem decide é o `training.json`.
 
     Sem `new_phase`, roda na fase atual da execução (a última de `phases.json`). Com `new_phase`
     (só ao retomar), abre essa fase na geração do checkpoint e a grava; as fases que começavam
@@ -253,6 +266,17 @@ def train(
     validate_hall(settings.hall_games, settings.hall_size, settings.games_per_bot)
     validate_ruler_games(settings.ruler_games)
     validate_league(settings.league_every, settings.league_opponents, settings.league_games)
+    try:
+        validate_stockfish(settings.league_every, settings.stockfish_elo, settings.stockfish_time)
+    except ValueError as error:
+        raise InvalidConfig(str(error)) from error
+    stockfish: StockfishSettings | None = None
+    if settings.stockfish_elo is not None and settings.stockfish_time is not None:
+        if stockfish_path is None:
+            raise InvalidConfig(missing_stockfish_message())
+        stockfish = StockfishSettings(
+            stockfish_path, settings.stockfish_elo, settings.stockfish_time
+        )
     if resume_from is None:
         population = neat.Population(config, seed=settings.seed)
     else:
@@ -276,7 +300,7 @@ def train(
     )
     population.add_reporter(ChampionReporter(run))
 
-    with create_pool(config, workers, settings.max_plies) as pool:
+    with create_pool(config, workers, settings.max_plies, stockfish) as pool:
         # A régua joga no pool do torneio, por isso o reporter nasce com o pool aberto.
         population.add_reporter(RulerReporter(run, pool, settings.ruler_games, settings.seed))
         if settings.league_every > 0:
@@ -288,6 +312,7 @@ def train(
                     settings.league_opponents,
                     settings.league_games,
                     settings.seed,
+                    settings.stockfish_elo,
                 )
             )
         evaluator = TournamentEvaluator(
@@ -383,6 +408,28 @@ def _parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--stockfish",
+        default=None,
+        metavar="CAMINHO",
+        help=(
+            "executável do Stockfish, que entra na liga como jogador fixo e âncora do Elo; "
+            f"'{STOCKFISH_AUTO}' procura '{STOCKFISH_PROGRAM}' no PATH (padrão: a variável "
+            f"{STOCKFISH_ENV}; sem ela, sem Stockfish)"
+        ),
+    )
+    parser.add_argument(
+        "--stockfish-elo",
+        type=int,
+        default=None,
+        help=f"Elo do Stockfish na liga, fixo (padrão: {DEFAULT_STOCKFISH_ELO})",
+    )
+    parser.add_argument(
+        "--stockfish-time",
+        type=float,
+        default=None,
+        help=f"segundos por lance do Stockfish (padrão: {DEFAULT_STOCKFISH_TIME})",
+    )
+    parser.add_argument(
         "--workers",
         type=int,
         default=os.cpu_count() or 1,
@@ -433,6 +480,44 @@ def _parse_set(text: str) -> tuple[str, str]:
     return key, value
 
 
+def missing_stockfish_message() -> str:
+    return (
+        "esta execução tem o Stockfish na liga e o executável não foi achado: passe o caminho "
+        f"com --stockfish CAMINHO (ou --stockfish {STOCKFISH_AUTO} para procurar no PATH) ou "
+        f"defina a variável {STOCKFISH_ENV}"
+    )
+
+
+def resolve_stockfish(flag: str | None) -> tuple[str | None, str]:
+    """Caminho do Stockfish pedido: a flag, senão a variável de ambiente; sem as duas, nenhum (o
+    PATH só é consultado com `auto`). Devolve também de onde veio, para as mensagens de erro.
+    Levanta `ValueError` quando o executável não existe."""
+    source = "--stockfish"
+    value = flag
+    if not value:
+        source, value = STOCKFISH_ENV, os.environ.get(STOCKFISH_ENV) or None
+    if value is None:
+        return None, source
+    if value == STOCKFISH_AUTO:
+        found = shutil.which(STOCKFISH_PROGRAM)
+        if found is None:
+            raise ValueError(f"{source} {STOCKFISH_AUTO}: '{STOCKFISH_PROGRAM}' não está no PATH")
+        return found, source
+    if shutil.which(value) is None:
+        raise ValueError(f"{source}: o executável do Stockfish '{value}' não existe")
+    return value, source
+
+
+def check_stockfish(path: str, elo: int, move_time: float) -> None:
+    """Abre o Stockfish uma vez antes do treino: um executável que não é UCI ou um Elo fora do
+    intervalo dele dão erro aqui, e não no meio da primeira rodada da liga."""
+    try:
+        with StockfishPlayer(path, elo, move_time):
+            pass
+    except (OSError, chess.engine.EngineError) as error:
+        raise ValueError(f"o Stockfish em '{path}' não abriu como motor UCI: {error}") from error
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = _parser()
     args = parser.parse_args(argv)
@@ -443,7 +528,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     if args.new_phase and resume is None:
         parser.error("--new-phase só vale com --resume")
     new_phase: TrainingPhase | None = None
+    stockfish_path: str | None = None
     if resume is None:
+        try:
+            stockfish_path, stockfish_source = resolve_stockfish(args.stockfish)
+        except ValueError as error:
+            parser.error(str(error))
         games_per_bot = DEFAULT_GAMES_PER_BOT if args.games_per_bot is None else args.games_per_bot
         ruler_games = DEFAULT_RULER_GAMES if args.ruler_games is None else args.ruler_games
         hall_games = DEFAULT_HALL_GAMES if args.hall_games is None else args.hall_games
@@ -453,13 +543,41 @@ def main(argv: Sequence[str] | None = None) -> None:
             DEFAULT_LEAGUE_OPPONENTS if args.league_opponents is None else args.league_opponents
         )
         league_games = DEFAULT_LEAGUE_GAMES if args.league_games is None else args.league_games
+        stockfish_elo: int | None = None
+        stockfish_time: float | None = None
+        if stockfish_path is not None:
+            stockfish_elo = (
+                DEFAULT_STOCKFISH_ELO if args.stockfish_elo is None else args.stockfish_elo
+            )
+            stockfish_time = (
+                DEFAULT_STOCKFISH_TIME if args.stockfish_time is None else args.stockfish_time
+            )
+        else:
+            for flag, value in (
+                ("--stockfish-elo", args.stockfish_elo),
+                ("--stockfish-time", args.stockfish_time),
+            ):
+                if value is not None:
+                    parser.error(
+                        f"{flag} só vale com o Stockfish ligado (--stockfish ou {STOCKFISH_ENV})"
+                    )
         try:
             validate_games_per_bot(games_per_bot)
             validate_hall(hall_games, hall_size, games_per_bot)
             validate_ruler_games(ruler_games)
             validate_league(league_every, league_opponents, league_games)
+            validate_stockfish(league_every, stockfish_elo, stockfish_time)
+            if (
+                stockfish_path is not None
+                and stockfish_elo is not None
+                and stockfish_time is not None
+            ):
+                check_stockfish(stockfish_path, stockfish_elo, stockfish_time)
         except ValueError as error:
-            parser.error(str(error))
+            message = str(error)
+            if stockfish_path is not None and league_every == 0:
+                message += f" (o Stockfish veio de {stockfish_source})"
+            parser.error(message)
         settings = TrainingSettings(
             games_per_bot=games_per_bot,
             max_plies=DEFAULT_MAX_PLIES if args.max_plies is None else args.max_plies,
@@ -470,6 +588,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             league_every=league_every,
             league_opponents=league_opponents,
             league_games=league_games,
+            stockfish_elo=stockfish_elo,
+            stockfish_time=stockfish_time,
         )
         try:
             run = create_run(
@@ -490,6 +610,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             "--league-every": args.league_every,
             "--league-opponents": args.league_opponents,
             "--league-games": args.league_games,
+            "--stockfish-elo": args.stockfish_elo,
+            "--stockfish-time": args.stockfish_time,
         }
         for flag, value in fixed.items():
             if value is not None:
@@ -498,6 +620,23 @@ def main(argv: Sequence[str] | None = None) -> None:
         run = RunDir(resume.parent.parent)
         if not run.settings_path.exists():
             parser.error(f"{run.settings_path} não existe: o checkpoint não está numa execução")
+        settings = TrainingSettings.load(run.settings_path)
+        # Ligar ou não o Stockfish é da execução: ao retomar, o caminho só diz onde ele está.
+        if settings.stockfish_elo is None or settings.stockfish_time is None:
+            # A variável de ambiente fica de lado: ela só diz onde o Stockfish está.
+            if args.stockfish is not None:
+                parser.error(
+                    "--stockfish não vale com --resume numa execução sem Stockfish: "
+                    "a liga é a da execução"
+                )
+        else:
+            try:
+                stockfish_path, _ = resolve_stockfish(args.stockfish)
+                if stockfish_path is None:
+                    parser.error(missing_stockfish_message())
+                check_stockfish(stockfish_path, settings.stockfish_elo, settings.stockfish_time)
+            except ValueError as error:
+                parser.error(str(error))
         # Preset e --set seguem a fase: iguais aos gravados continuam, diferentes pedem fase nova.
         try:
             if args.new_phase:
@@ -517,6 +656,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             workers=args.workers,
             resume_from=resume,
             new_phase=new_phase,
+            stockfish_path=stockfish_path,
         )
     except InvalidConfig as error:
         parser.error(str(error))

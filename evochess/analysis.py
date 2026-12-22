@@ -36,11 +36,18 @@ class SavedRun:
     ruler_material: list[RulerRow]
     # (geração do campeão, Elo) de cada membro da liga, do ajuste mais recente.
     elo: list[tuple[int, float]]
+    # Elo dos jogadores fixos da liga (aleatório, material e, se ligado, Stockfish) por rodada.
+    elo_fixed: list[league.FixedEloRow]
 
     @property
     def label(self) -> str:
         """Nome da pasta e preset da primeira fase, para a legenda da comparação."""
         return f"{self.name} ({self.phases[0].preset or 'sem preset'})"
+
+    @property
+    def anchor(self) -> league.Anchor:
+        """Âncora do Elo da liga: o Stockfish, se a execução o tem, senão o RandomPlayer em 0."""
+        return league.league_anchor(self.settings.stockfish_elo)
 
 
 def _read_ruler(path: Path) -> list[RulerRow]:
@@ -67,6 +74,9 @@ def load_run(path: Path) -> SavedRun:
         ruler=_read_ruler(run.ruler_csv_path),
         ruler_material=_read_ruler(run.ruler_material_csv_path),
         elo=league.read_elo(run.elo_csv_path) if run.elo_csv_path.exists() else [],
+        elo_fixed=(
+            league.read_fixed_elo(run.elo_fixed_csv_path) if run.elo_fixed_csv_path.exists() else []
+        ),
     )
 
 
@@ -113,6 +123,13 @@ def summary(run: SavedRun) -> str:
         if settings.league_every > 0
         else "desligada"
     )
+    if settings.league_every > 0 and settings.stockfish_time is not None:
+        league_text += (
+            f"; âncora: Stockfish em {settings.stockfish_elo} "
+            f"({ruler.format_number(settings.stockfish_time, 2)} s por lance)"
+        )
+    elif settings.league_every > 0:
+        league_text += "; âncora: RandomPlayer em 0"
     rows = [
         ("Execução", run.name),
         ("Gerações gravadas", "nenhuma" if last is None else f"0 a {last} ({last + 1})"),
@@ -258,7 +275,9 @@ def plot_ruler(run: SavedRun, ax: Axes | None = None) -> Axes:
 
 
 def plot_elo(run: SavedRun, ax: Axes | None = None) -> Axes:
-    """Elo de cada campeão da liga, do ajuste mais recente, com o RandomPlayer em 0."""
+    """Elo de cada campeão da liga, do ajuste mais recente, com uma linha tracejada no Elo mais
+    recente de cada jogador fixo; a âncora é o Stockfish, se a execução o tem, senão o
+    RandomPlayer em 0."""
     ax = _axes(ax)
     if not run.elo:
         return _no_data(ax, "Sem elo.csv")
@@ -270,7 +289,7 @@ def plot_elo(run: SavedRun, ax: Axes | None = None) -> Axes:
         color="#1f77b4",
         label="Campeão da liga",
     )
-    ax.axhline(0, color="gray", linestyle="--", linewidth=1, label=league.ELO_ANCHOR_LABEL)
+    league.draw_fixed_lines(ax, league.latest_fixed_elo(run.elo_fixed), run.anchor)
     return _finish(ax, f"Elo dos campeões da liga ({len(run.elo)} membros)", "Elo", run.phases)
 
 
@@ -303,7 +322,8 @@ def plot_compare_ruler_material(runs: Sequence[SavedRun], ax: Axes | None = None
 
 def plot_compare_elo(runs: Sequence[SavedRun], ax: Axes | None = None) -> Axes:
     """Elo de várias execuções, uma linha por execução; as sem liga ficam de fora. Cada Elo é
-    medido só dentro da própria liga, com o RandomPlayer em 0 em todas."""
+    medido só dentro da própria liga, na âncora dela (o RandomPlayer em 0 ou o Stockfish no Elo
+    pedido): execuções com âncoras diferentes não se comparam."""
     ax = _axes(ax)
     shown = [run for run in runs if run.elo]
     if not shown:
@@ -314,5 +334,7 @@ def plot_compare_elo(runs: Sequence[SavedRun], ax: Axes | None = None) -> Axes:
             [elo for _, elo in run.elo],
             label=run.label,
         )
-    ax.axhline(0, color="gray", linestyle="--", linewidth=1)
+    # Uma linha tracejada no Elo de cada âncora das execuções mostradas.
+    for anchor_elo in sorted({run.anchor.elo for run in shown}):
+        ax.axhline(anchor_elo, color="gray", linestyle="--", linewidth=1)
     return _finish(ax, "Elo do campeão da liga", "Elo")

@@ -162,8 +162,21 @@ def play_ruler_game(
 ) -> RulerGame:
     """Joga uma partida da régua contra `opponent`; jogadores e abertura derivam de
     `spec.seed`."""
+    return play_champion_game(
+        genome, spec, config, max_plies, opponent.create_player(spec.seed + 2)
+    )
+
+
+def play_champion_game(
+    genome: neat.DefaultGenome,
+    spec: RulerGameSpec,
+    config: neat.Config,
+    max_plies: int,
+    opponent_player: Player,
+) -> RulerGame:
+    """Joga uma partida do campeão contra um jogador já criado, na cor de `spec`; o campeão e a
+    abertura derivam de `spec.seed`."""
     champion = NetworkPlayer(create_network(genome, config), name="Campeão", seed=spec.seed + 1)
-    opponent_player = opponent.create_player(spec.seed + 2)
     white, black = (
         (champion, opponent_player) if spec.champion_is_white else (opponent_player, champion)
     )
