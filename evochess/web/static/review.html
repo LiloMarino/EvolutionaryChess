@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rever partida</title>
+    <!-- Estilos do tabuleiro (cm-chessboard 8.15.8) -->
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/cm-chessboard@8.15.8/assets/chessboard.css"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/cm-chessboard@8.15.8/assets/extensions/markers/markers.css"
+    />
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body class="review">
+    <!-- Ícones das setas e do arquivo -->
+    <svg width="0" height="0" class="sprite" aria-hidden="true">
+      <defs>
+        <symbol id="i-first" viewBox="0 0 24 24"><path d="M6 5v14M18 6l-7 6 7 6" /></symbol>
+        <symbol id="i-prev" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></symbol>
+        <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></symbol>
+        <symbol id="i-last" viewBox="0 0 24 24"><path d="M18 5v14M6 6l7 6-7 6" /></symbol>
+        <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></symbol>
+        <symbol id="i-file" viewBox="0 0 24 24">
+          <path
+            stroke-width="1.8"
+            d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5 M12 17v-6 M9 14l3-3 3 3"
+          />
+        </symbol>
+      </defs>
+    </svg>
+
+    <main class="wide">
+      <h1>Rever partida</h1>
+      <nav class="tabs" aria-label="Modo">
+        <a href="/">Jogar</a>
+        <a href="/rever" aria-current="page">Rever partida</a>
+      </nav>
+
+      <div class="split">
+        <!-- Tabuleiro -->
+        <div id="board" class="dim"></div>
+
+        <aside class="panel">
+          <!-- Escolha da partida -->
+          <div class="panel-sec source-row">
+            <div class="field">
+              <span class="label" id="saved-label">Partida salva</span>
+              <!-- Lista de partidas salvas: o gatilho abre a lista flutuante logo abaixo -->
+              <button
+                type="button"
+                class="picker"
+                id="saved"
+                role="combobox"
+                aria-haspopup="listbox"
+                aria-expanded="false"
+                aria-controls="saved-list"
+                aria-labelledby="saved-label saved-text"
+                disabled
+              >
+                <span class="picker-text" id="saved-text">
+                  <span class="picker-title placeholder" id="saved-title">Carregando...</span>
+                  <span class="picker-meta" id="saved-meta" hidden></span>
+                </span>
+                <svg class="picker-chevron" aria-hidden="true"><use href="#i-chevron" /></svg>
+              </button>
+              <ul
+                class="picker-list"
+                id="saved-list"
+                role="listbox"
+                aria-labelledby="saved-label"
+                tabindex="-1"
+                hidden
+              ></ul>
+            </div>
+            <button type="button" class="btn" id="open-file" title="Abrir arquivo .pgn">
+              <svg aria-hidden="true"><use href="#i-file" /></svg>Abrir .pgn
+            </button>
+            <input type="file" id="file" accept=".pgn,application/x-chess-pgn,text/plain" hidden />
+          </div>
+
+          <!-- Nenhuma partida aberta -->
+          <div id="empty" class="empty">
+            <p><b>Escolha uma partida para rever.</b></p>
+            <p>
+              Os lances aparecem aqui; clique num deles para ir direto à posição, ou use ← → do
+              teclado.
+            </p>
+          </div>
+
+          <!-- Nenhuma partida em runs/matches -->
+          <div id="no-matches" class="empty" hidden>
+            <p><b>Ainda não há partidas salvas em <code>runs/matches</code>.</b></p>
+            <p>
+              Rode <code>uv run evochess-match</code> para gravar uma, ou abra um
+              <code>.pgn</code> do computador.
+            </p>
+          </div>
+
+          <!-- Arquivo inválido -->
+          <div id="error" class="error" role="alert" hidden>
+            <b id="error-title"></b>
+            <span id="error-message"></span>
+            <button type="button" class="btn" id="open-other">
+              <svg aria-hidden="true"><use href="#i-file" /></svg>Abrir outro arquivo
+            </button>
+          </div>
+
+          <!-- Partida aberta -->
+          <div id="game" class="game" hidden>
+            <div class="panel-sec">
+              <div class="players">
+                <span class="player"><span class="dot white"></span><span id="white"></span></span>
+                <span class="player"><span class="dot black"></span><span id="black"></span></span>
+              </div>
+              <div class="result"><b id="result"></b> · <span id="move-count"></span></div>
+            </div>
+
+            <div class="moves" id="moves" aria-label="Lances da partida">
+              <table>
+                <colgroup>
+                  <col class="c-n" />
+                  <col class="c-w" />
+                  <col class="c-b" />
+                  <col />
+                </colgroup>
+                <tbody id="move-rows"></tbody>
+              </table>
+            </div>
+
+            <div class="panel-sec nav" role="group" aria-label="Navegar pelos lances">
+              <button type="button" class="btn icon" id="first" aria-label="Início">
+                <svg aria-hidden="true"><use href="#i-first" /></svg>
+              </button>
+              <button type="button" class="btn icon" id="prev" aria-label="Lance anterior">
+                <svg aria-hidden="true"><use href="#i-prev" /></svg>
+              </button>
+              <button type="button" class="btn icon" id="next" aria-label="Próximo lance">
+                <svg aria-hidden="true"><use href="#i-next" /></svg>
+              </button>
+              <button type="button" class="btn icon" id="last" aria-label="Fim">
+                <svg aria-hidden="true"><use href="#i-last" /></svg>
+              </button>
+              <span class="now" aria-live="polite">
+                <b id="now-move"></b> <span class="hint" id="now-ply"></span>
+              </span>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+    <script type="module" src="/static/review.js"></script>
+  </body>
+</html>

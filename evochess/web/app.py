@@ -1,10 +1,11 @@
 import asyncio
 from collections.abc import Callable
+from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated, Literal
 
 import chess
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StrictInt, TypeAdapter, ValidationError
@@ -18,6 +19,16 @@ from evochess.training.run_dir import (
     run_champion_elos,
 )
 from evochess.web.game import GameSession
+from evochess.web.review import (
+    MAX_PGN_BYTES,
+    TOO_BIG,
+    PgnError,
+    ReviewedMatch,
+    list_matches,
+    match_paths,
+    read_match,
+    read_match_file,
+)
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -75,6 +86,41 @@ def create_app(
     @app.get("/")
     def index() -> FileResponse:
         return FileResponse(STATIC_DIR / "index.html")
+
+    @app.get("/rever")
+    def review() -> FileResponse:
+        return FileResponse(STATIC_DIR / "review.html")
+
+    # Partidas salvas: a pasta onde o `evochess-match` grava os PGN.
+    matches_dir = runs_dir / "matches"
+
+    @app.get("/api/matches")
+    def matches() -> dict[str, object]:
+        return {"matches": [asdict(summary) for summary in list_matches(matches_dir)]}
+
+    @app.get("/api/matches/{name}")
+    def saved_match(name: str) -> ReviewedMatch:
+        # O caminho nasce da listagem, nunca do nome que veio do cliente.
+        path = next((path for path in match_paths(matches_dir) if path.stem == name), None)
+        if path is None:
+            raise HTTPException(404, "Partida não encontrada em runs/matches.")
+        try:
+            return read_match_file(path)
+        except PgnError as error:
+            raise HTTPException(400, str(error)) from error
+
+    @app.post("/api/pgn")
+    async def uploaded_pgn(request: Request) -> ReviewedMatch:
+        """Partida de um PGN enviado no corpo da requisição, como texto."""
+        body = bytearray()
+        async for chunk in request.stream():
+            body += chunk
+            if len(body) > MAX_PGN_BYTES:
+                raise HTTPException(413, TOO_BIG)
+        try:
+            return read_match(body.decode("utf-8", errors="replace"))
+        except PgnError as error:
+            raise HTTPException(400, str(error)) from error
 
     @app.get("/api/opponents")
     def opponents() -> dict[str, object]:
