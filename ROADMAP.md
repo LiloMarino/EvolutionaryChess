@@ -30,10 +30,9 @@
 | [**F18**](#f18) | Feature | Bot fala UCI | — | — | Médio | Bom | 💤 |
 | [**F19**](#f19) | Feature | Olhar 2 lances à frente (minimax) | — | — | Médio | Bom | 💤 |
 | [**F20**](#f20) | Feature | Ajuste fino com partidas contra pessoas | — | — | — | — | 🔍 |
-| [**F23**](#f23) | Feature | Elo da liga gravado no arquivo do campeão | M6 | — | Baixo | Bom | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (10 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (11 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -47,6 +46,7 @@
 | [**F13**](#f13) | Feature | StockfishPlayer com força limitada | M6 | — | — | — | ✅ |
 | [**F21**](#f21) | Feature | Presets de mutação e fases no treino | M5 | — | — | — | ✅ |
 | [**F22**](#f22) | Feature | Notebook de análise de execuções | M5 | — | — | — | ✅ |
+| [**F23**](#f23) | Feature | Elo da liga gravado no arquivo do campeão | M6 | — | — | — | ✅ |
 
 </details>
 
@@ -58,7 +58,6 @@
 
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [**F23**](#f23) | Feature | Elo da liga gravado no arquivo do campeão | M6 · 3º | 0 | Baixo | Bom | ⏳ |
 | [**F14**](#f14) | Feature | Rever partidas na tela web | M6 · 4º | 0 | Médio | Médio | ⏳ |
 | [**F15**](#f15) | Spike | Saída de 3–4 números: a rede aponta a jogada direto | — | 0 | — | — | 🔍 |
 | [**F17**](#f17) | Spike | EvoX numa rede de forma fixa | — | 0 | — | — | 🔍 |
@@ -87,13 +86,13 @@
 >
 > **Serve:** N2
 >
-> **Progresso:** 2/4 concluídos
+> **Progresso:** 3/4 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [**F12**](#f12) | Feature | MaterialPlayer | — | ✅ Concluído |
 | 2 | [**F13**](#f13) | Feature | StockfishPlayer com força limitada | — | ✅ Concluído |
-| 3 | [**F23**](#f23) | Feature | Elo da liga gravado no arquivo do campeão | [F13](#f13) | ⏳ Pendente |
+| 3 | [**F23**](#f23) | Feature | Elo da liga gravado no arquivo do campeão | — | ✅ Concluído |
 | 4 | [**F14**](#f14) | Feature | Rever partidas na tela web | — | ⏳ Pendente |
 
 ### Sem marco
@@ -113,13 +112,9 @@
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F14** | Feature | Rever partidas na tela web | N4 | — | M6 | — | Médio | Baixo | Baixo | Médio |
-| **F23** | Feature | Elo da liga gravado no arquivo do campeão | N2 | — | M6 | [F13](#f13) | Baixo | Baixo | Médio | Bom |
 
 <a id="f14"></a>
 **F14 — Rever partidas na tela web.** Na tela da F9, carregar um PGN salvo (F3) e avançar ou voltar lance a lance, com a lista de lances ao lado. Hoje o PGN já abre em qualquer visualizador (inclusive a análise do lichess), por isso sem prioridade.
-
-<a id="f23"></a>
-**F23 — Elo da liga gravado no arquivo do campeão.** Quando a liga roda (a cada `--league-every` gerações), o Elo que o ajuste daquela rodada deu ao campeão da geração é gravado no próprio arquivo dele (`champions/gen-NNNN.pkl`), junto do genoma, como atributo do genoma (`league_elo`, mais a âncora da rodada), regravando o arquivo. Assim quem pega um campeão depois sabe o nível dele sem abrir o `elo.csv`. O número é o da rodada em que ele entrou; as rodadas seguintes refazem o ajuste e podem mudar o valor no `elo.csv`, mas o arquivo guarda o daquela rodada (decisão do dono do projeto). Não roda a liga toda geração e não mexe na nota do torneio nem na seleção do NEAT. Campeão fora da liga ou de execução antiga não tem o atributo, e a leitura devolve "sem Elo". `load_champion` continua devolvendo o genoma; uma função lê o Elo gravado, e a tela de jogo e o notebook podem mostrá-lo. Serve N2.
 
 ---
 
@@ -169,6 +164,7 @@
 | **F13** | Feature | StockfishPlayer com força limitada | N2 | — | M6 |
 | **F21** | Feature | Presets de mutação e fases no treino | N5 | — | M5 |
 | **F22** | Feature | Notebook de análise de execuções | N2, N5 | — | M5 |
+| **F23** | Feature | Elo da liga gravado no arquivo do campeão | N2 | — | M6 |
 
 <a id="f12"></a>
 **F12 — MaterialPlayer.** `MaterialPlayer` (em `evochess/players/`) aplica cada jogada legal e escolhe a que deixa a maior vantagem de material para quem joga (peão 1, cavalo 3, bispo 3, torre 5, dama 9; xeque-mate vence qualquer captura), com sorteio reproduzível entre as empatadas. A tabela de material passou para `evochess/material.py`, usada também pela nota da partida cortada. Na régua, o campeão de cada geração joga `--ruler-games` partidas contra o aleatório e o mesmo número, com as mesmas aberturas, contra o MaterialPlayer; o resultado vai para `ruler_material.csv` e `ruler_material.png`, no formato do `ruler.csv`, que não mudou (o resultado contra o aleatório é igual ao de antes para a mesma semente). O notebook mostra as duas curvas e compara a régua do material entre execuções. Limitação: a régua passou a custar o dobro de partidas por geração.
@@ -181,6 +177,9 @@
 
 <a id="f22"></a>
 **F22 — Notebook de análise de execuções.** `notebooks/analysis.ipynb` não treina: lê as execuções de `runs/` (ou de `EVOCHESS_RUNS`) e mostra os parâmetros e as fases, a nota máxima e média do torneio, as espécies e o tamanho da rede do campeão, a régua contra o aleatório, o Elo da liga e a comparação de várias execuções (régua e Elo lado a lado), com as trocas de fase marcadas nos gráficos. A lógica mora em `evochess/analysis.py`; o treino passou a gravar `generations.csv` (nota máxima e média, espécies, nós e conexões do campeão, segundos), regravado sem duplicar ao retomar. Execução antiga sem esse arquivo, ou com a liga desligada, mostra uma frase no lugar do gráfico. O notebook vai para o git sem saídas, e um teste o executa inteiro com nbclient (cerca de 3 s) e confere que ele está limpo; `notebook` entrou no grupo dev. Limitação: o Elo de execuções diferentes só compartilha a âncora (aleatório = 0), então a comparação de Elo entre elas é aproximada.
+
+<a id="f23"></a>
+**F23 — Elo da liga gravado no arquivo do campeão.** Depois do ajuste de cada rodada da liga, o campeão da geração é regravado em `champions/gen-NNNN.pkl` com `league_elo` e `league_anchor` (por exemplo "Stockfish 1320") no próprio genoma; os campeões de rodadas anteriores ficam com o valor da rodada deles. A gravação parte do arquivo, não do genoma vivo na população, para o Elo não passar a outras gerações. `champion_elo(genome)` lê o valor (None para campeão fora da liga ou de execução antiga); a tela de jogo mostra "Geração 40 · Elo 812" na lista de campeões, e o resumo do notebook cita o Elo gravado do último campeão da liga. A liga roda nas mesmas gerações e nada muda na nota do torneio nem na seleção. Limitação: a lista de campeões da tela abre os arquivos das gerações de rodada a cada chamada.
 
 ---
 
