@@ -159,13 +159,15 @@ def _play_ruler_task(task: tuple[neat.DefaultGenome, RulerGameSpec]) -> RulerGam
 
 
 def append_row(row: RulerRow, path: Path) -> None:
-    """Acrescenta a linha ao CSV; o cabeçalho entra junto com a primeira linha do arquivo."""
-    is_new = not path.exists()
-    with path.open("a", newline="", encoding="utf-8") as file:
+    """Grava a linha da geração no CSV. As linhas dessa geração em diante que já estavam lá
+    saem: ao retomar de um checkpoint, essas gerações são jogadas de novo e não duplicam."""
+    kept = (
+        [old for old in read_rows(path) if old.generation < row.generation] if path.exists() else []
+    )
+    with path.open("w", newline="", encoding="utf-8") as file:
         writer = csv.writer(file)
-        if is_new:
-            writer.writerow(CSV_COLUMNS)
-        writer.writerow(astuple(row))
+        writer.writerow(CSV_COLUMNS)
+        writer.writerows(astuple(old) for old in [*kept, row])
 
 
 def read_rows(path: Path) -> list[RulerRow]:

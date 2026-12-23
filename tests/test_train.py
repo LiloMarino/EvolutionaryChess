@@ -6,14 +6,15 @@ import pytest
 from evochess.match import play_match
 from evochess.players import RandomPlayer
 from evochess.training import train as train_module
-from evochess.training.neat_setup import load_neat_config
+from evochess.training.neat_setup import TrainingPhase, load_neat_config, open_phase
 from evochess.training.run_dir import (
     RunDir,
     TrainingSettings,
     load_champion,
     load_champion_player,
+    load_phases,
 )
-from evochess.training.train import main
+from evochess.training.train import GENERATION_COLUMNS, main, read_generations
 
 TINY = [
     "--population",
@@ -76,6 +77,44 @@ def test_resume_continues_generation_and_champion_numbering(tmp_path: Path):
     main(["--generations", "1", "--workers", "1", "--resume", str(checkpoint)])
     assert run.champion_path(2).exists()
     assert (run.checkpoints_dir / "checkpoint-3").exists()
+
+
+def test_generations_csv_has_one_row_per_generation(trained: RunDir):
+    header = trained.generations_csv_path.read_text(encoding="utf-8").splitlines()[0]
+    assert header.split(",") == GENERATION_COLUMNS
+    rows = read_generations(trained.generations_csv_path)
+    assert [row.generation for row in rows] == [0, 1]
+    for row in rows:
+        champion = load_champion(trained.champion_path(row.generation))
+        assert row.best_fitness == champion.fitness
+        assert 0 <= row.mean_fitness <= row.best_fitness
+        assert row.species >= 1
+        # Os nós do genoma não incluem as 64 entradas; a saída conta.
+        assert row.champion_nodes == len(champion.nodes) >= 1
+        assert row.champion_connections == sum(c.enabled for c in champion.connections.values())
+        assert row.seconds > 0
+
+
+def test_resume_rewrites_generations_csv_without_duplicates(tmp_path: Path):
+    main(["--generations", "3", "--seed", "3", "--out-dir", str(tmp_path), *TINY])
+    run = only_run(tmp_path)
+    before = read_generations(run.generations_csv_path)
+    # O checkpoint-1 retoma na geração 1: as linhas 1 e 2 saem e a 1 é gravada de novo.
+    main(
+        [
+            "--generations",
+            "1",
+            "--workers",
+            "1",
+            "--resume",
+            str(run.checkpoints_dir / "checkpoint-1"),
+        ]
+    )
+    rows = read_generations(run.generations_csv_path)
+    assert [row.generation for row in rows] == [0, 1]
+    assert rows[0] == before[0]
+    lines = run.generations_csv_path.read_text(encoding="utf-8").splitlines()
+    assert sum(line.startswith("generation,") for line in lines) == 1
 
 
 def test_resume_reuses_the_tournament_settings_of_the_run(
@@ -170,3 +209,131 @@ def test_training_with_the_hall_on_runs_several_generations(tmp_path: Path):
     )
     run = only_run(tmp_path)
     assert len(list(run.champions_dir.iterdir())) == 3
+
+
+def test_preset_and_set_reach_the_config_of_the_population(tmp_path: Path):
+    settings = TrainingSettings(2, 10, 3, 2)
+    run = train_module.create_run(tmp_path, 4, settings, "explore", {"conn_add_prob": "0.6"})
+    population = train_module.train(run, generations=1, workers=1)
+    genome_config = population.config.genome_config
+    assert (genome_config.node_add_prob, genome_config.conn_add_prob) == (0.4, 0.6)
+    # A base da pasta continua sem preset.
+    assert load_neat_config(run.config_path).genome_config.node_add_prob == 0.2
+    (phase,) = load_phases(run.phases_path)
+    assert (phase.start_generation, phase.preset) == (0, "explore")
+    assert dict(phase.overrides) == {"conn_add_prob": "0.6"}
+
+
+@pytest.mark.parametrize(
+    "flags",
+    [
+        ["--set", "pop_size=8"],
+        ["--set", "num_inputs=10"],
+        ["--set", "num_outputs=2"],
+        ["--set", "nao_existe=1"],
+        ["--set", "sem-igual"],
+        ["--set", "=1"],
+        ["--set", "node_add_prob=muito"],
+        ["--new-phase"],
+    ],
+)
+def test_invalid_phase_flags_are_rejected_before_creating_the_run(tmp_path: Path, flags: list[str]):
+    with pytest.raises(SystemExit):
+        main(["--out-dir", str(tmp_path), *flags])
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_resume_with_another_preset_needs_a_new_phase(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+):
+    main(
+        ["--generations", "1", "--seed", "3", "--out-dir", str(tmp_path), *TINY]
+        + ["--preset", "explore"]
+    )
+    run = only_run(tmp_path)
+    checkpoint = str(run.checkpoints_dir / "checkpoint-1")
+    capsys.readouterr()
+    with pytest.raises(SystemExit):
+        main(["--generations", "1", "--workers", "1", "--resume", checkpoint, "--preset", "refine"])
+    assert "gravado 'explore', pedido 'refine'" in capsys.readouterr().err
+    assert not run.champion_path(1).exists()
+    main(["--generations", "1", "--workers", "1", "--resume", checkpoint, "--preset", "explore"])
+    assert run.champion_path(1).exists()
+    assert len(load_phases(run.phases_path)) == 1
+
+
+def test_new_phase_opens_at_the_checkpoint_generation_and_training_goes_on(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+):
+    main(
+        ["--generations", "2", "--seed", "3", "--out-dir", str(tmp_path), *TINY]
+        + ["--preset", "explore", "--set", "node_delete_prob=0.15"]
+    )
+    run = only_run(tmp_path)
+    checkpoint = str(run.checkpoints_dir / "checkpoint-2")
+    capsys.readouterr()
+    main(
+        ["--generations", "1", "--workers", "1", "--resume", checkpoint]
+        + ["--new-phase", "--preset", "refine"]
+    )
+    assert "fase desde a geração 2, preset refine)" in capsys.readouterr().out
+    first, second = load_phases(run.phases_path)
+    assert (first.start_generation, first.preset) == (0, "explore")
+    assert (second.start_generation, second.preset, second.overrides) == (2, "refine", ())
+    assert dict(second.preset_values)["max_stagnation"] == "50"
+    assert run.champion_path(2).exists()
+    # A fase nova vira a atual: retomar sem pedir nada a herda.
+    main(
+        [
+            "--generations",
+            "1",
+            "--workers",
+            "1",
+            "--resume",
+            str(run.checkpoints_dir / "checkpoint-3"),
+        ]
+    )
+    assert run.champion_path(3).exists()
+    assert len(load_phases(run.phases_path)) == 2
+    # Um checkpoint de antes da fase atual só retoma abrindo outra fase, que substitui as
+    # fases das gerações que serão jogadas de novo.
+    older = str(run.checkpoints_dir / "checkpoint-1")
+    with pytest.raises(SystemExit):
+        main(["--generations", "1", "--workers", "1", "--resume", older])
+    main(["--generations", "1", "--workers", "1", "--resume", older, "--new-phase"])
+    assert [phase.start_generation for phase in load_phases(run.phases_path)] == [0, 1]
+
+
+def test_new_phase_config_goes_to_the_restored_population(tmp_path: Path):
+    settings = TrainingSettings(2, 10, 3, 2)
+    run = train_module.create_run(tmp_path, 4, settings)
+    train_module.train(run, generations=1, workers=1)
+    phase = open_phase(0, "refine", {}, run.config_path)
+    population = train_module.train(
+        run, 1, 1, resume_from=run.checkpoints_dir / "checkpoint-1", new_phase=phase
+    )
+    assert population.config.genome_config.node_add_prob == 0.02
+    assert population.config.stagnation_config.max_stagnation == 50  # pyright: ignore[reportAttributeAccessIssue]
+
+
+def test_run_without_phases_file_resumes_as_a_single_phase(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+):
+    main(["--generations", "1", "--seed", "3", "--out-dir", str(tmp_path), *TINY])
+    run = only_run(tmp_path)
+    run.phases_path.unlink()
+    capsys.readouterr()
+    main(
+        [
+            "--generations",
+            "1",
+            "--workers",
+            "1",
+            "--resume",
+            str(run.checkpoints_dir / "checkpoint-1"),
+        ]
+    )
+    assert "fase desde a geração 0, sem preset)" in capsys.readouterr().out
+    assert run.champion_path(1).exists()
+    assert not run.phases_path.exists()
+    assert load_phases(run.phases_path) == [TrainingPhase()]

@@ -3,16 +3,19 @@
 import json
 import pickle
 import re
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import neat
 
 from evochess.players import NetworkPlayer
-from evochess.training.neat_setup import create_network, load_neat_config
+from evochess.training.neat_setup import TrainingPhase, create_network, load_neat_config
 
 CONFIG_NAME = "neat_config.ini"
 SETTINGS_NAME = "training.json"
+PHASES_NAME = "phases.json"
+GENERATIONS_CSV_NAME = "generations.csv"
 RULER_CSV_NAME = "ruler.csv"
 RULER_PLOT_NAME = "ruler.png"
 LEAGUE_CSV_NAME = "league.csv"
@@ -24,7 +27,8 @@ CHAMPIONS_DIR = "champions"
 
 @dataclass(frozen=True)
 class RunDir:
-    """`<out-dir>/<timestamp>/`: config usado, checkpoints, um campeão por geração, régua e liga."""
+    """`<out-dir>/<timestamp>/`: config base, fases, checkpoints, um campeão por geração, a
+    linha de cada geração, régua e liga."""
 
     root: Path
 
@@ -35,6 +39,14 @@ class RunDir:
     @property
     def settings_path(self) -> Path:
         return self.root / SETTINGS_NAME
+
+    @property
+    def phases_path(self) -> Path:
+        return self.root / PHASES_NAME
+
+    @property
+    def generations_csv_path(self) -> Path:
+        return self.root / GENERATIONS_CSV_NAME
 
     @property
     def ruler_csv_path(self) -> Path:
@@ -123,6 +135,35 @@ class TrainingSettings:
     @staticmethod
     def load(path: Path) -> "TrainingSettings":
         return TrainingSettings(**json.loads(path.read_text(encoding="utf-8")))
+
+
+def save_phases(phases: Sequence[TrainingPhase], path: Path) -> None:
+    data = [
+        {
+            "start_generation": phase.start_generation,
+            "preset": phase.preset,
+            "preset_values": dict(phase.preset_values),
+            "overrides": dict(phase.overrides),
+        }
+        for phase in phases
+    ]
+    path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+
+def load_phases(path: Path) -> list[TrainingPhase]:
+    """Fases gravadas em `path`; uma execução gravada sem o arquivo é uma fase única na geração
+    0, sem preset e sem `--set`."""
+    if not path.exists():
+        return [TrainingPhase()]
+    return [
+        TrainingPhase(
+            start_generation=item["start_generation"],
+            preset=item["preset"],
+            preset_values=tuple(sorted(item["preset_values"].items())),
+            overrides=tuple(sorted(item["overrides"].items())),
+        )
+        for item in json.loads(path.read_text(encoding="utf-8"))
+    ]
 
 
 def save_champion(genome: neat.DefaultGenome, path: Path) -> None:

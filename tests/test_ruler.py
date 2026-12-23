@@ -9,9 +9,12 @@ from evochess.training import ruler as ruler_module
 from evochess.training.ruler import (
     CSV_COLUMNS,
     RulerGame,
+    RulerRow,
     aggregate,
+    append_row,
     format_line,
     make_ruler_schedule,
+    read_rows,
 )
 from evochess.training.run_dir import RunDir, TrainingSettings
 from evochess.training.train import main
@@ -167,3 +170,19 @@ def test_resume_appends_to_the_csv_and_keeps_the_saved_ruler_games(
     assert [line.split(",")[0] for line in lines[1:]] == ["0", "1", "2"]
     assert seen == [2]
     assert run.ruler_plot_path.stat().st_size > 0
+
+
+def _row(generation: int, points_pct: float) -> RulerRow:
+    return RulerRow(generation, 2, 1, 1, 0, 0, 1, 0, 1.5, points_pct, 0.6)
+
+
+def test_rewriting_a_generation_replaces_it_and_drops_the_later_ones(tmp_path: Path):
+    path = tmp_path / "ruler.csv"
+    for generation in range(3):
+        append_row(_row(generation, 50.0), path)
+    # Retomar do checkpoint da geração 1 joga de novo as gerações 1 e 2.
+    append_row(_row(1, 75.0), path)
+    rows = read_rows(path)
+    assert [row.generation for row in rows] == [0, 1]
+    assert rows[1].points_pct == 75.0
+    assert path.read_text(encoding="utf-8").count("generation") == 1

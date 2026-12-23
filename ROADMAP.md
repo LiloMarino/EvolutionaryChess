@@ -10,7 +10,7 @@
 >
 > **Arquivo morto:** [DECISIONS_ARCHIVE.md](DECISIONS_ARCHIVE.md) — itens encerrados saem dos dois documentos pra lá, inteiros. Consulta por ID.
 >
-> **Última mudança (2026-12-03):** Roadmap iniciado a partir do README, com as decisões de modelagem.
+> **Última mudança (2026-12-22):** Marcos M5 (padronização com o Function-Predictor: presets, fases e notebook) e M6 (régua mais dura: F12 e F13) planejados.
 
 ## Glossário
 
@@ -19,12 +19,12 @@
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **N1** | — | Saber se a evolução sozinha produz um bot que joga xadrez de verdade | — | [F19](#f19), [F20](#f20) | — | — | — |
-| **N2** | — | Saber se o bot está melhorando de geração em geração | — | [F12](#f12), [F13](#f13), [F18](#f18) | — | — | — |
+| **N2** | — | Saber se o bot está melhorando de geração em geração | — | [F12](#f12), [F13](#f13), [F18](#f18), [F22](#f22) | — | — | — |
 | **N3** | — | Jogar contra o bot numa tela bonita | — | [F18](#f18), [F20](#f20) | — | — | — |
 | **N4** | — | Rever as partidas que os bots jogaram | — | [F14](#f14) | — | — | — |
-| **N5** | — | Saber qual modelagem faz o bot evoluir melhor | — | [F15](#f15), [F16](#f16), [F17](#f17) | — | — | — |
-| [**F12**](#f12) | Feature | MaterialPlayer | — | — | Baixo | Bom | 💤 |
-| [**F13**](#f13) | Feature | StockfishPlayer com força limitada | — | — | Médio | Médio | 💤 |
+| **N5** | — | Saber qual modelagem faz o bot evoluir melhor | — | [F15](#f15), [F16](#f16), [F17](#f17), [F21](#f21), [F22](#f22) | — | — | — |
+| [**F12**](#f12) | Feature | MaterialPlayer | M6 | — | Baixo | Bom | ⏳ |
+| [**F13**](#f13) | Feature | StockfishPlayer com força limitada | M6 | — | Médio | Médio | ⏳ |
 | [**F14**](#f14) | Feature | Rever partidas na tela web | — | — | Médio | Médio | 💤 |
 | [**F15**](#f15) | Spike | Saída de 3–4 números: a rede aponta a jogada direto | — | — | — | — | 🔍 |
 | [**F16**](#f16) | Spike | Comparar representações de entrada | — | — | Médio | Bom | 💤 |
@@ -34,7 +34,7 @@
 | [**F20**](#f20) | Feature | Ajuste fino com partidas contra pessoas | — | — | — | — | 🔍 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (6 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (8 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -44,6 +44,8 @@
 | **D4** | — | Entrada: 64 números, um por casa, do ponto de vista de quem escolhe | — | [F16](#f16) | — | — | ✅ |
 | **D5** | — | Nota de cada partida: mate vale tudo, material decide a partida cortada | — | — | — | — | ✅ |
 | **D6** | — | Motor: NEAT primeiro | — | [F17](#f17) | — | — | ✅ |
+| [**F21**](#f21) | Feature | Presets de mutação e fases no treino | M5 | — | — | — | ✅ |
+| [**F22**](#f22) | Feature | Notebook de análise de execuções | M5 | — | — | — | ✅ |
 
 </details>
 
@@ -55,6 +57,8 @@
 
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| [**F12**](#f12) | Feature | MaterialPlayer | M6 · 1º | 0 | Baixo | Bom | ⏳ |
+| [**F13**](#f13) | Feature | StockfishPlayer com força limitada | M6 · 2º | 0 | Médio | Médio | ⏳ |
 | [**F15**](#f15) | Spike | Saída de 3–4 números: a rede aponta a jogada direto | — | 0 | — | — | 🔍 |
 | [**F17**](#f17) | Spike | EvoX numa rede de forma fixa | — | 0 | — | — | 🔍 |
 | [**F20**](#f20) | Feature | Ajuste fino com partidas contra pessoas | — | 0 | — | — | 🔍 |
@@ -63,13 +67,56 @@
 
 ## 🧭 Marcos
 
-> Nenhum marco cadastrado ainda.
+### M5 — Padronização com o Function-Predictor
+
+> **Objetivo:** Treinar com presets de mutação e fases e analisar as execuções num notebook, no mesmo padrão do Function-Predictor
+>
+> **Serve:** N2, N5
+>
+> **Progresso:** 2/2 concluídos
+
+| # | ID | Tipo | Resumo | Depende de | Status |
+| --- | --- | --- | --- | --- | --- |
+| 1 | [**F21**](#f21) | Feature | Presets de mutação e fases no treino | — | ✅ Concluído |
+| 2 | [**F22**](#f22) | Feature | Notebook de análise de execuções | — | ✅ Concluído |
+
+### M6 — Régua mais dura
+
+> **Objetivo:** Medir o campeão contra adversários mais fortes que o aleatório, com um Elo comparável ao de pessoas
+>
+> **Serve:** N2
+>
+> **Progresso:** 0/2 concluídos
+
+| # | ID | Tipo | Resumo | Depende de | Status |
+| --- | --- | --- | --- | --- | --- |
+| 1 | [**F12**](#f12) | Feature | MaterialPlayer | — | ⏳ Pendente |
+| 2 | [**F13**](#f13) | Feature | StockfishPlayer com força limitada | — | ⏳ Pendente |
+
+### Sem marco
+
+> Os itens ⏳ e 🔍 que ainda não entraram em nenhum marco, do que mais destrava trabalho para o que menos ("Destrava" é quantos itens em aberto esperam por aquele). É daqui que sai o próximo marco; os 💤 ficam só no kanban.
+
+| ID | Tipo | Resumo | Serve | Depende de | Destrava | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| [**F15**](#f15) | Spike | Saída de 3–4 números: a rede aponta a jogada direto | N5 | — | 0 | 🔍 Em avaliação |
+| [**F17**](#f17) | Spike | EvoX numa rede de forma fixa | N5 | — | 0 | 🔍 Em avaliação |
+| [**F20**](#f20) | Feature | Ajuste fino com partidas contra pessoas | N1, N3 | — | 0 | 🔍 Em avaliação |
 
 ---
 
 ## ⏳ Pendente
 
-> Nenhum item neste status.
+| ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **F12** | Feature | MaterialPlayer | N2 | — | M6 | — | Baixo | Baixo | Médio | Bom |
+| **F13** | Feature | StockfishPlayer com força limitada | N2 | — | M6 | — | Médio | Médio | Médio | Médio |
+
+<a id="f12"></a>
+**F12 — MaterialPlayer.** Adversário fixo intermediário para a régua: aplica cada jogada legal e escolhe a que deixa a maior diferença de material (peão 1, cavalo 3, bispo 3, torre 5, dama 9), com sorteio entre as empatadas. Entra como segundo degrau da régua da F8 (aleatório → material), mais difícil de saturar que o aleatório.
+
+<a id="f13"></a>
+**F13 — StockfishPlayer com força limitada.** Usa o Stockfish (motor de xadrez gratuito) pelo `chess.engine` do python-chess, com `UCI_LimitStrength` e `UCI_Elo` no mínimo (cerca de 1320) ou `Skill Level` baixo e pouco tempo por lance. Entra na liga da F11 como segunda âncora, com Elo conhecido: o Elo do campeão passa a ser comparável com o de pessoas.
 
 ---
 
@@ -96,18 +143,10 @@
 
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **F12** | Feature | MaterialPlayer | N2 | — | — | — | Baixo | Baixo | Médio | Bom |
-| **F13** | Feature | StockfishPlayer com força limitada | N2 | — | — | — | Médio | Médio | Médio | Médio |
 | **F14** | Feature | Rever partidas na tela web | N4 | — | — | — | Médio | Baixo | Baixo | Médio |
 | **F16** | Spike | Comparar representações de entrada | N5 | D4 | — | — | Médio | Médio | Médio | Bom |
 | **F18** | Feature | Bot fala UCI | N2, N3 | — | — | — | Médio | Baixo | Médio | Bom |
 | **F19** | Feature | Olhar 2 lances à frente (minimax) | N1 | D3 | — | — | Médio | Médio | Médio | Bom |
-
-<a id="f12"></a>
-**F12 — MaterialPlayer.** Adversário fixo intermediário para a régua: aplica cada jogada legal e escolhe a que deixa a maior diferença de material (peão 1, cavalo 3, bispo 3, torre 5, dama 9), com sorteio entre as empatadas. Entra como segundo degrau da régua da F8 (aleatório → material), mais difícil de saturar que o aleatório.
-
-<a id="f13"></a>
-**F13 — StockfishPlayer com força limitada.** Usa o Stockfish (motor de xadrez gratuito) pelo `chess.engine` do python-chess, com `UCI_LimitStrength` e `UCI_Elo` no mínimo (cerca de 1320) ou `Skill Level` baixo e pouco tempo por lance. Entra na liga da F11 como segunda âncora, com Elo conhecido: o Elo do campeão passa a ser comparável com o de pessoas.
 
 <a id="f14"></a>
 **F14 — Rever partidas na tela web.** Na tela da F9, carregar um PGN salvo (F3) e avançar ou voltar lance a lance, com a lista de lances ao lado. Hoje o PGN já abre em qualquer visualizador (inclusive a análise do lichess), por isso sem prioridade.
@@ -125,7 +164,16 @@
 
 ## ✅ Concluído
 
-> Nenhum item neste status.
+| ID | Tipo | Resumo | Serve | D# | Marco |
+| --- | --- | --- | --- | --- | --- |
+| **F21** | Feature | Presets de mutação e fases no treino | N5 | — | M5 |
+| **F22** | Feature | Notebook de análise de execuções | N2, N5 | — | M5 |
+
+<a id="f21"></a>
+**F21 — Presets de mutação e fases no treino.** O `evochess-train` ganhou `--preset` (explore e refine, em `evochess/training/presets/`, só com as chaves que diferem do `neat_config.ini`), `--set chave=valor` repetível e `--new-phase` no `--resume`. A ordem é base, preset, `--set`; chave inexistente é recusada com a lista das válidas, e `num_inputs`, `num_outputs`, `pop_size` e `seed` são recusadas dizendo de onde vêm. Cada execução grava `phases.json` (geração de início, preset, cópia dos valores do preset e `--set` de cada fase); retomar com preset ou `--set` diferentes da fase atual é recusado mostrando gravado × pedido, e `--new-phase` abre a fase na geração do checkpoint e passa o config dela ao `restore_checkpoint`. Execução antiga retoma como fase única sem preset. Lógica em `neat_setup.py` (montagem do config da fase) e `run_dir.py` (fases); guia em `docs/TRAINING.md`. Limitação: os números dos presets são um ponto de partida, sem treino longo que os compare.
+
+<a id="f22"></a>
+**F22 — Notebook de análise de execuções.** `notebooks/analysis.ipynb` não treina: lê as execuções de `runs/` (ou de `EVOCHESS_RUNS`) e mostra os parâmetros e as fases, a nota máxima e média do torneio, as espécies e o tamanho da rede do campeão, a régua contra o aleatório, o Elo da liga e a comparação de várias execuções (régua e Elo lado a lado), com as trocas de fase marcadas nos gráficos. A lógica mora em `evochess/analysis.py`; o treino passou a gravar `generations.csv` (nota máxima e média, espécies, nós e conexões do campeão, segundos), regravado sem duplicar ao retomar. Execução antiga sem esse arquivo, ou com a liga desligada, mostra uma frase no lugar do gráfico. O notebook vai para o git sem saídas, e um teste o executa inteiro com nbclient (cerca de 3 s) e confere que ele está limpo; `notebook` entrou no grupo dev. Limitação: o Elo de execuções diferentes só compartilha a âncora (aleatório = 0), então a comparação de Elo entre elas é aproximada.
 
 ---
 

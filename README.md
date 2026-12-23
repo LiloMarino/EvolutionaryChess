@@ -47,6 +47,18 @@ O comando joga uma partida entre dois bots aleatórios, imprime como ela termino
 lado, e grava o PGN (o formato de partida que qualquer programa de xadrez abre) em
 `runs/matches/`.
 
+## Treinar
+
+```
+uv run evochess-train --generations 100
+```
+
+O treino grava cada execução numa pasta em `runs/`, com os campeões de cada geração. O
+[guia de treino](docs/TRAINING.md) explica as opções do torneio, os presets de mutação (explore e
+refine), como trocar uma chave do config e como retomar uma execução abrindo uma fase nova. O
+notebook `notebooks/analysis.ipynb` mostra em gráficos como cada execução evoluiu e compara
+execuções entre si (veja "Analisar as execuções" no guia).
+
 ## Jogar contra o bot
 
 ```
