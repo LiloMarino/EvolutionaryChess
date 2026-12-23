@@ -1,5 +1,4 @@
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -12,26 +11,11 @@ from evochess.training.league import STOCKFISH_NAME, read_elo, read_fixed_elo
 from evochess.training.run_dir import RunDir, TrainingSettings
 from evochess.training.train import STOCKFISH_ENV, main
 
-STOCKFISH = Path("/usr/games/stockfish")
 TINY = [
     "--population", "4", "--games-per-bot", "2", "--hall-games", "0",
     "--max-plies", "10", "--workers", "1", "--ruler-games", "2",
 ]  # fmt: skip
 LEAGUE = ["--league-every", "1", "--league-games", "2"]
-
-
-@pytest.fixture
-def stockfish_path() -> Path:
-    """O executável do Stockfish; sem ele instalado, o teste é pulado."""
-    if not STOCKFISH.is_file():
-        pytest.skip(f"Stockfish não instalado em {STOCKFISH}")
-    return STOCKFISH
-
-
-@pytest.fixture(autouse=True)
-def no_stockfish_env(monkeypatch: pytest.MonkeyPatch):
-    """A variável de ambiente da máquina não entra nos testes."""
-    monkeypatch.delenv(STOCKFISH_ENV, raising=False)
 
 
 def only_run(out_dir: Path) -> RunDir:
@@ -50,9 +34,10 @@ def test_stockfish_player_plays_legal_moves_and_closes_the_engine(stockfish_path
         player.new_game()
         result = play_match(player, RandomPlayer(seed=1), max_plies=10, seed=2)
         assert result.plies > 0
-        pid = player._engine.protocol.transport.get_pid()  # pyright: ignore[reportOptionalMemberAccess]
-    with pytest.raises(ProcessLookupError):
-        os.kill(pid, 0)
+        engine_process = player._engine.protocol.transport
+        assert engine_process is not None
+        assert engine_process.get_returncode() is None
+    assert engine_process.get_returncode() is not None
     # Fechar de novo não faz nada.
     player.close()
 
