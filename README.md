@@ -53,9 +53,13 @@ lado, e grava o PGN (o formato de partida que qualquer programa de xadrez abre) 
 uv run evochess-train --generations 100
 ```
 
+Sem nenhuma opção (`uv run evochess-train`), num terminal, o comando abre um passo a passo que
+pergunta o treino (novo ou continuar), o preset, a população, o Stockfish e as gerações, mostra o
+comando equivalente e roda.
+
 O treino grava cada execução numa pasta em `runs/`, com os campeões de cada geração. O
 [guia de treino](docs/TRAINING.md) explica as opções do torneio, os presets de mutação (explore e
-refine), como trocar uma chave do config e como retomar uma execução abrindo uma fase nova. O
+refine), o passo a passo, como trocar uma chave do config e como retomar uma execução abrindo uma fase nova. O
 notebook `notebooks/analysis.ipynb` mostra em gráficos como cada execução evoluiu e compara
 execuções entre si (veja "Analisar as execuções" no guia).
 

@@ -10,7 +10,7 @@
 >
 > **Arquivo morto:** [DECISIONS_ARCHIVE.md](DECISIONS_ARCHIVE.md) — itens encerrados saem dos dois documentos pra lá, inteiros. Consulta por ID.
 >
-> **Última mudança (2026-12-23):** Planejado o passo a passo guiado do evochess-train (F24), no marco da padronização.
+> **Última mudança (2026-12-23):** Concluído o passo a passo guiado do evochess-train (F24), que fecha o marco da padronização.
 
 ## Glossário
 
@@ -29,10 +29,9 @@
 | [**F18**](#f18) | Feature | Bot fala UCI | — | — | Médio | Bom | 💤 |
 | [**F19**](#f19) | Feature | Olhar 2 lances à frente (minimax) | — | — | Médio | Bom | 💤 |
 | [**F20**](#f20) | Feature | Ajuste fino com partidas contra pessoas | — | — | — | — | 🔍 |
-| [**F24**](#f24) | Feature | Passo a passo guiado do evochess-train | M5 | — | Médio | Bom | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (12 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (13 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -48,6 +47,7 @@
 | [**F21**](#f21) | Feature | Presets de mutação e fases no treino | M5 | — | — | — | ✅ |
 | [**F22**](#f22) | Feature | Notebook de análise de execuções | M5 | — | — | — | ✅ |
 | [**F23**](#f23) | Feature | Elo da liga gravado no arquivo do campeão | M6 | — | — | — | ✅ |
+| [**F24**](#f24) | Feature | Passo a passo guiado do evochess-train | M5 | — | — | — | ✅ |
 
 </details>
 
@@ -59,7 +59,6 @@
 
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [**F24**](#f24) | Feature | Passo a passo guiado do evochess-train | M5 · 3º | 0 | Médio | Bom | ⏳ |
 | [**F15**](#f15) | Spike | Saída de 3–4 números: a rede aponta a jogada direto | — | 0 | — | — | 🔍 |
 | [**F17**](#f17) | Spike | EvoX numa rede de forma fixa | — | 0 | — | — | 🔍 |
 | [**F20**](#f20) | Feature | Ajuste fino com partidas contra pessoas | — | 0 | — | — | 🔍 |
@@ -74,13 +73,13 @@
 >
 > **Serve:** N2, N5
 >
-> **Progresso:** 2/3 concluídos
+> **Progresso:** 3/3 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [**F21**](#f21) | Feature | Presets de mutação e fases no treino | — | ✅ Concluído |
 | 2 | [**F22**](#f22) | Feature | Notebook de análise de execuções | — | ✅ Concluído |
-| 3 | [**F24**](#f24) | Feature | Passo a passo guiado do evochess-train | — | ⏳ Pendente |
+| 3 | [**F24**](#f24) | Feature | Passo a passo guiado do evochess-train | — | ✅ Concluído |
 
 ### M6 — Régua mais dura
 
@@ -111,12 +110,7 @@
 
 ## ⏳ Pendente
 
-| ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **F24** | Feature | Passo a passo guiado do evochess-train | N5 | — | M5 | — | Médio | Baixo | Médio | Bom |
-
-<a id="f24"></a>
-**F24 — Passo a passo guiado do `evochess-train`.** `uv run evochess-train` sem opções, num terminal, abre um passo a passo que monta a linha de comando e roda o treino, no mesmo padrão do Function-Predictor e do PrevisorLoteria; com qualquer opção, ou fora de um terminal, o comando segue como hoje. Mecanismo: `evochess/training/interactive.py` (uma função por passo, com Voltar e Sair) e `evochess/training/prompts.py` (contrato `Prompter`, versão em questionary importada só quando há pergunta; `rich` desenha o resumo). O corpo do `main` vira `run_train(argv)`, que o passo a passo chama, então as validações continuam num lugar só. Passos: treino novo ou continuar uma execução de `runs/` (do último checkpoint); ao continuar, manter a fase ou abrir uma nova com preset; em treino novo, preset, população e Stockfish na liga; gerações; resumo com o comando equivalente e "Rodar?". Depois do treino, os próximos passos mostram o notebook, a tela de jogo e o comando que continua do último checkpoint. `tests/test_interactive.py` percorre os caminhos com um dublê do `Prompter`. Gatilho: já, para alinhar com os projetos irmãos.
+> Nenhum item neste status.
 
 ---
 
@@ -168,6 +162,7 @@
 | **F21** | Feature | Presets de mutação e fases no treino | N5 | — | M5 |
 | **F22** | Feature | Notebook de análise de execuções | N2, N5 | — | M5 |
 | **F23** | Feature | Elo da liga gravado no arquivo do campeão | N2 | — | M6 |
+| **F24** | Feature | Passo a passo guiado do evochess-train | N5 | — | M5 |
 
 <a id="f12"></a>
 **F12 — MaterialPlayer.** `MaterialPlayer` (em `evochess/players/`) aplica cada jogada legal e escolhe a que deixa a maior vantagem de material para quem joga (peão 1, cavalo 3, bispo 3, torre 5, dama 9; xeque-mate vence qualquer captura), com sorteio reproduzível entre as empatadas. A tabela de material passou para `evochess/material.py`, usada também pela nota da partida cortada. Na régua, o campeão de cada geração joga `--ruler-games` partidas contra o aleatório e o mesmo número, com as mesmas aberturas, contra o MaterialPlayer; o resultado vai para `ruler_material.csv` e `ruler_material.png`, no formato do `ruler.csv`, que não mudou (o resultado contra o aleatório é igual ao de antes para a mesma semente). O notebook mostra as duas curvas e compara a régua do material entre execuções. Limitação: a régua passou a custar o dobro de partidas por geração.
@@ -186,6 +181,11 @@
 
 <a id="f23"></a>
 **F23 — Elo da liga gravado no arquivo do campeão.** Depois do ajuste de cada rodada da liga, o campeão da geração é regravado em `champions/gen-NNNN.pkl` com `league_elo` e `league_anchor` (por exemplo "Stockfish 1320") no próprio genoma; os campeões de rodadas anteriores ficam com o valor da rodada deles. A gravação parte do arquivo, não do genoma vivo na população, para o Elo não passar a outras gerações. `champion_elo(genome)` lê o valor (None para campeão fora da liga ou de execução antiga); a tela de jogo mostra "Geração 40 · Elo 812" na lista de campeões, e o resumo do notebook cita o Elo gravado do último campeão da liga. A liga roda nas mesmas gerações e nada muda na nota do torneio nem na seleção. Limitação: a lista de campeões da tela abre os arquivos das gerações de rodada a cada chamada.
+
+<a id="f24"></a>
+**F24 — Passo a passo guiado do `evochess-train`.** `uv run evochess-train` sem opções, num terminal, abre o passo a passo (`evochess/training/interactive.py`, uma função por passo, com Voltar e Sair) e termina rodando o treino; com qualquer opção, ou fora de um terminal, o comando segue como antes. As perguntas passam pelo contrato `Prompter` de `prompts.py`, cuja versão em questionary só importa quando há pergunta; `rich` desenha o resumo. O corpo do antigo `main` virou `run_train(argv)`, que o passo a passo chama, então as validações continuam num lugar só. Os passos são treino (novo ou continuar uma execução de `runs/`, da mais nova para a mais velha, sempre do último checkpoint; fica de fora a execução sem checkpoint ou com `training.json` que não carrega), fase ao continuar (manter ou abrir uma nova com preset ou sem preset), opções do treino novo (preset e população, a partir de 2), Stockfish (em treino novo: o do PATH, o da variável `EVOCHESS_STOCKFISH`, um caminho digitado ou sem ele, que some quando a variável está definida porque o comando não tem como desligá-lo; ao continuar, só nas execuções que têm o Stockfish, onde ele está), gerações (o número vai sempre no comando, porque o comando vazio abriria o passo a passo) e o resumo com o comando equivalente e "Rodar?". Depois do treino, inclusive interrompido pelo Ctrl+C, "Próximos passos" mostra o notebook, o `evochess-play` e o comando que continua do último checkpoint; depois de um erro, o comando para rodar de novo. `tests/test_interactive.py` percorre treino novo e continuado com um dublê do `Prompter`, mais Voltar, Sair, Ctrl+C, números e caminhos inválidos, a lista de execuções e a variável do Stockfish, e continua pelo passo a passo uma execução de verdade. Dependências novas: `questionary` e `rich`. Guia em `docs/TRAINING.md`.
+
+Limitações: as teclas foram conferidas num pseudoterminal Linux, não no Windows. `--set`, `--seed`, `--workers`, `--out-dir`, os parâmetros do torneio, do hall e da liga e o Elo e o tempo do Stockfish continuam só na linha de comando.
 
 ---
 
