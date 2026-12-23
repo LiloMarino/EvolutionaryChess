@@ -14,6 +14,35 @@ pedidas. A cada geração a população joga um torneio entre si, o melhor bot v
 geração e o progresso aparece numa linha por geração. A primeira linha impressa diz a pasta, a
 semente e a fase em vigor (explicada abaixo).
 
+## O passo a passo guiado
+
+```
+uv run evochess-train
+```
+
+Sem nenhuma opção, num terminal, o comando abre um passo a passo que pergunta e roda o treino:
+
+1. **Treino:** um treino novo ou continuar uma execução de `runs/`, da mais nova para a mais
+   velha, sempre do último checkpoint. A lista mostra as gerações já jogadas, a fase e se a
+   execução tem o Stockfish na liga; execução sem checkpoint ou com `training.json` que não
+   carrega fica de fora.
+2. **Fase** (ao continuar): manter a fase atual ou abrir uma fase nova com um preset (ou sem
+   preset, só o `neat_config.ini`).
+3. **Opções do treino novo:** o preset e o tamanho da população.
+4. **Stockfish:** em treino novo, se o Stockfish entra na liga (o do PATH, o da variável
+   `EVOCHESS_STOCKFISH` ou um caminho digitado); ao continuar uma execução que tem o Stockfish,
+   onde ele está nesta máquina. Com a variável definida, todo treino novo leva o Stockfish, e o
+   passo a passo avisa.
+5. **Duração:** o número de gerações desta sessão.
+6. **Resumo:** o comando equivalente e "Rodar?".
+
+As setas escolhem, Enter confirma, "Voltar" volta um passo e Esc, Ctrl+C ou "Sair" saem sem rodar
+nada. Depois do treino aparecem os próximos passos: o notebook, a tela de jogo e o comando que
+continua do último checkpoint (ou o que repete o treino, depois de um erro). Com qualquer opção,
+ou fora de um terminal, vale a linha de comando, e o resto das opções (`--set`, `--seed`,
+`--workers`, `--out-dir`, os parâmetros do torneio e da liga, o Elo e o tempo do Stockfish) fica
+só nela.
+
 ## As opções do torneio
 
 Elas valem só na criação da execução; ao retomar, os valores são os gravados na pasta.
