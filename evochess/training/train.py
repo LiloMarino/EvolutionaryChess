@@ -1,10 +1,16 @@
-"""Treino evolutivo: laço NEAT com torneio, saída em disco e CLI `evochess-train`."""
+"""Treino evolutivo: laço NEAT com torneio, saída em disco e CLI `evochess-train`.
+
+Sem nenhum argumento, num terminal, o `evochess-train` abre o passo a passo guiado
+(`interactive.py`), que monta a linha de comando e a roda. Com qualquer argumento, ou fora de um
+terminal, vale a linha de comando.
+"""
 
 import argparse
 import csv
 import os
 import random
 import shutil
+import sys
 import tempfile
 import time
 from collections.abc import Mapping, Sequence
@@ -519,7 +525,8 @@ def check_stockfish(path: str, elo: int, move_time: float) -> None:
         raise ValueError(f"o Stockfish em '{path}' não abriu como motor UCI: {error}") from error
 
 
-def main(argv: Sequence[str] | None = None) -> None:
+def run_train(argv: Sequence[str]) -> None:
+    """Treina o que `argv` pede; um erro de opção sai pelo `parser.error` (SystemExit 2)."""
     parser = _parser()
     args = parser.parse_args(argv)
 
@@ -661,3 +668,15 @@ def main(argv: Sequence[str] | None = None) -> None:
         )
     except InvalidConfig as error:
         parser.error(str(error))
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    argv = sys.argv[1:] if argv is None else list(argv)
+    # Sem argumentos e com terminal de verdade, o passo a passo monta os argumentos; nos demais
+    # casos vale a linha de comando.
+    if not argv and sys.stdin.isatty() and sys.stdout.isatty():
+        from evochess.training.interactive import guided_training
+
+        guided_training()
+        return
+    run_train(argv)
