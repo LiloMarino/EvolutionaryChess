@@ -6,16 +6,8 @@ from pathlib import Path
 import chess
 import chess.pgn
 
+from evochess.material import material_diff
 from evochess.players import Player
-
-# Valor de cada peça na nota da partida cortada; o rei não entra.
-PIECE_VALUES: dict[chess.PieceType, int] = {
-    chess.PAWN: 1,
-    chess.KNIGHT: 3,
-    chess.BISHOP: 3,
-    chess.ROOK: 5,
-    chess.QUEEN: 9,
-}
 
 # Material inicial de cada lado sem o rei: a vantagem máxima possível na escala da nota.
 INITIAL_MATERIAL = 39
@@ -45,15 +37,6 @@ class MatchResult:
     white_score: float
     black_score: float
     game: chess.pgn.Game
-
-
-def material_diff(board: chess.Board) -> int:
-    """Material das brancas menos o das pretas."""
-    return sum(
-        value
-        * (len(board.pieces(piece_type, chess.WHITE)) - len(board.pieces(piece_type, chess.BLACK)))
-        for piece_type, value in PIECE_VALUES.items()
-    )
 
 
 def cutoff_score(material_diff: int) -> float:

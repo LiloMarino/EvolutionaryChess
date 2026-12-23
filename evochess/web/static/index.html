@@ -22,6 +22,10 @@
   <body>
     <main>
       <h1>Jogar contra o bot</h1>
+      <nav class="tabs" aria-label="Modo">
+        <a href="/" aria-current="page">Jogar</a>
+        <a href="/rever">Rever partida</a>
+      </nav>
 
       <!-- Configuração da partida -->
       <form id="setup">
@@ -47,17 +51,17 @@
           Geração
           <select id="generation"></select>
         </label>
-        <button type="submit" id="new-game">Nova partida</button>
+        <button type="submit" class="btn primary" id="new-game">Nova partida</button>
       </form>
 
-      <!-- Status da partida -->
-      <p id="status" role="status">Conectando...</p>
+      <!-- Status da partida e o PGN do resultado, logo acima do tabuleiro -->
+      <div class="game-bar">
+        <p id="status" role="status">Conectando...</p>
+        <button type="button" class="btn" id="download-pgn" disabled>Baixar PGN</button>
+      </div>
 
       <!-- Tabuleiro -->
       <div id="board"></div>
-
-      <!-- Resultado -->
-      <button type="button" id="download-pgn" disabled>Baixar PGN</button>
     </main>
     <script type="module" src="/static/app.js"></script>
   </body>

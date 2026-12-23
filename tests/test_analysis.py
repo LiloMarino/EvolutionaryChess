@@ -5,12 +5,14 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import nbformat
+import neat
 import pytest
 from nbclient import NotebookClient
 
 from evochess import analysis
+from evochess.training import league, ruler
 from evochess.training.ruler import read_rows
-from evochess.training.run_dir import RunDir
+from evochess.training.run_dir import RunDir, champion_elo, load_champion, save_champion
 from evochess.training.train import main
 
 TINY = [
@@ -93,6 +95,37 @@ def test_load_run_keeps_the_last_ruler_row_of_each_generation(runs_dir: Path):
     assert [row.generation for row in run.ruler] == [0, 1, 2, 3]
 
 
+def test_load_run_reads_the_ruler_against_material(runs_dir: Path):
+    run = analysis.load_run(runs_dir / NEW_RUN)
+    # O mesmo retomar regrava a geração 2 do ruler_material.csv sem repeti-la.
+    written = [row.generation for row in read_rows(run.run.ruler_material_csv_path)]
+    assert written == [0, 1, 2, 3]
+    assert [row.generation for row in run.ruler_material] == [0, 1, 2, 3]
+    assert all(row.games == 2 for row in run.ruler_material)
+
+
+def test_load_run_without_the_ruler_against_material(runs_dir: Path, tmp_path: Path):
+    # Execuções gravadas antes da régua contra o MaterialPlayer não têm o ruler_material.csv.
+    copy = Path(shutil.copytree(runs_dir / OLD_RUN, tmp_path / OLD_RUN))
+    RunDir(copy).ruler_material_csv_path.unlink()
+    run = analysis.load_run(copy)
+    assert run.ruler_material == []
+    assert [row.generation for row in run.ruler] == [0, 1]
+    labels = analysis.plot_ruler(run).get_legend_handles_labels()[1]
+    assert labels == ["Contra o RandomPlayer", ruler.CHANCE_LABEL]
+    compared = analysis.plot_compare_ruler_material([run])
+    assert len(compared.texts) == 1
+
+
+def test_ruler_plot_shows_both_opponents(runs_dir: Path):
+    ax = analysis.plot_ruler(analysis.load_run(runs_dir / NEW_RUN))
+    assert ax.get_legend_handles_labels()[1] == [
+        "Contra o RandomPlayer",
+        "Contra o MaterialPlayer",
+        ruler.CHANCE_LABEL,
+    ]
+
+
 def test_load_run_dedups_the_ruler_of_runs_saved_with_repeated_generations(
     runs_dir: Path, tmp_path: Path
 ):
@@ -113,7 +146,55 @@ def test_load_run_of_an_old_run_without_generations_and_elo(runs_dir: Path):
     assert run.label == f"{OLD_RUN} (sem preset)"
     text = analysis.summary(run)
     assert "Liga" in text and "desligada" in text
+    assert "Elo gravado" not in text
     assert "0 a 1 (2)" in text
+
+
+def test_load_run_reads_the_elo_of_the_fixed_players(runs_dir: Path):
+    run = analysis.load_run(runs_dir / NEW_RUN)
+    assert run.anchor == league.Anchor(league.FixedPlayer.RANDOM, 0.0)
+    assert [(row.generation, row.player) for row in run.elo_fixed] == [
+        (generation, player)
+        for generation in range(4)
+        for player in (league.RANDOM_NAME, league.MATERIAL_NAME)
+    ]
+    labels = analysis.plot_elo(run).get_legend_handles_labels()[1]
+    assert labels[:2] == ["Campeão da liga", "RandomPlayer (âncora, Elo 0)"]
+    assert labels[2].startswith("MaterialPlayer (Elo ")
+    assert "âncora: RandomPlayer em 0" in analysis.summary(run)
+
+
+def test_run_with_stockfish_is_anchored_at_its_elo(runs_dir: Path, tmp_path: Path):
+    # Uma execução com o Stockfish, montada à mão: o treino com ele precisa do executável.
+    copy = Path(shutil.copytree(runs_dir / NEW_RUN, tmp_path / NEW_RUN))
+    saved = RunDir(copy)
+    data = json.loads(saved.settings_path.read_text(encoding="utf-8"))
+    data.update(stockfish_elo=1320, stockfish_time=0.1)
+    saved.settings_path.write_text(json.dumps(data), encoding="utf-8")
+    league.write_fixed_elo(
+        saved.elo_fixed_csv_path,
+        3,
+        {league.RANDOM_NAME: 500.0, league.MATERIAL_NAME: 800.0, league.STOCKFISH_NAME: 1320.0},
+    )
+    run = analysis.load_run(copy)
+    assert run.anchor == league.Anchor(league.FixedPlayer.STOCKFISH, 1320.0)
+    labels = analysis.plot_elo(run).get_legend_handles_labels()[1]
+    assert labels[1:] == [
+        "RandomPlayer (Elo 500)",
+        "MaterialPlayer (Elo 800)",
+        "Stockfish (âncora, Elo 1320)",
+    ]
+    assert "âncora: Stockfish em 1320 (0,10 s por lance)" in analysis.summary(run)
+
+
+def test_load_run_without_the_elo_of_the_fixed_players(runs_dir: Path, tmp_path: Path):
+    # Execuções gravadas antes do elo_fixed.csv: o gráfico mostra só a âncora.
+    copy = Path(shutil.copytree(runs_dir / NEW_RUN, tmp_path / NEW_RUN))
+    RunDir(copy).elo_fixed_csv_path.unlink()
+    run = analysis.load_run(copy)
+    assert run.elo_fixed == []
+    labels = analysis.plot_elo(run).get_legend_handles_labels()[1]
+    assert labels == ["Campeão da liga", "RandomPlayer (âncora, Elo 0)"]
 
 
 def test_summary_lists_parameters_and_phases(runs_dir: Path):
@@ -159,6 +240,7 @@ def test_plots_mark_the_phase_changes(runs_dir: Path):
     ("plot", "has_data"),
     [
         (analysis.plot_compare_ruler, lambda run: bool(run.ruler)),
+        (analysis.plot_compare_ruler_material, lambda run: bool(run.ruler_material)),
         (analysis.plot_compare_elo, lambda run: bool(run.elo)),
     ],
 )
@@ -196,5 +278,24 @@ def test_notebook_runs_on_a_small_run(runs_dir: Path, monkeypatch: pytest.Monkey
     assert f"analisando {NEW_RUN}" in text
     assert "fase desde a geração 2, preset refine" in text
     images = [output for output in outputs if "image/png" in output.get("data", {})]
-    # Torneio, espécies e tamanho, régua, Elo e comparação.
-    assert len(images) == 5
+    # Torneio, espécies e tamanho, régua, Elo, comparação das réguas e comparação do Elo.
+    assert len(images) == 6
+
+
+def test_summary_shows_the_elo_recorded_in_the_last_league_champion(runs_dir: Path):
+    run = analysis.load_run(runs_dir / NEW_RUN)
+    elo = champion_elo(load_champion(run.run.champion_path(3)))
+    assert elo is not None
+    text = analysis.summary(run)
+    assert (
+        f"Elo gravado no último campeão da liga  geração 3: {round(elo.elo)} "
+        "(âncora: RandomPlayer 0)"
+    ) in text
+
+
+def test_summary_of_a_league_champion_without_the_recorded_elo(runs_dir: Path, tmp_path: Path):
+    # Execuções gravadas antes do Elo no arquivo do campeão.
+    copy = Path(shutil.copytree(runs_dir / NEW_RUN, tmp_path / NEW_RUN))
+    path = RunDir(copy).champion_path(3)
+    save_champion(neat.DefaultGenome(3), path)
+    assert "geração 3, sem Elo no arquivo" in analysis.summary(analysis.load_run(copy))

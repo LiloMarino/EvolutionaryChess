@@ -76,6 +76,15 @@ def test_format_line_shows_points_out_of_sample_size():
     )
 
 
+def test_format_line_adds_the_ruler_against_material():
+    random_games = [game(match(Termination.CHECKMATE, 1.0), True)] * 2
+    material_games = [game(match(Termination.STALEMATE, 0.5), True)] * 2
+    assert format_line(aggregate(0, random_games), aggregate(0, material_games)) == (
+        "Régua: 2 de 2 pontos (100%) — 2 V, 0 E, 0 D; nota média 1,00 | "
+        "contra material: 1 de 2 pontos (50%) — 0 V, 2 E, 0 D; nota média 0,50"
+    )
+
+
 def test_schedule_has_n_games_half_of_each_color_and_is_reproducible():
     schedule = make_ruler_schedule(20, seed=5, generation=3)
     assert len(schedule) == 20
@@ -131,7 +140,31 @@ def test_run_writes_one_csv_row_and_one_plot_for_all_generations(
     assert [record["generation"] for record in records] == ["0", "1"]
     assert all(record["games"] == "4" for record in records)
     assert run.ruler_plot_path.stat().st_size > 0
-    assert capsys.readouterr().out.count("Régua: ") == 2
+    out = capsys.readouterr().out
+    assert out.count("Régua: ") == 2
+    assert out.count(" | contra material: ") == 2
+
+    material_lines = csv_lines(run.ruler_material_csv_path)
+    assert material_lines[0].split(",") == CSV_COLUMNS
+    assert [row.generation for row in read_rows(run.ruler_material_csv_path)] == [0, 1]
+    assert all(row.games == 4 for row in read_rows(run.ruler_material_csv_path))
+    assert run.ruler_material_plot_path.stat().st_size > 0
+
+
+# `ruler.csv` dessa execução gravado antes de a régua ganhar o MaterialPlayer: o RandomPlayer
+# continua com a mesma seed, então a régua contra ele não muda.
+RULER_CSV_BEFORE_MATERIAL = [
+    "0,4,0,4,0,0,1,3,2.0,50.0,0.49230769230769234",
+    "1,4,0,4,0,2,2,0,2.0,50.0,0.5076923076923077",
+]
+
+
+def test_ruler_against_the_random_player_is_unchanged(tmp_path: Path):
+    main(
+        ["--generations", "2", "--seed", "3", "--out-dir", str(tmp_path), *TINY]
+        + ["--ruler-games", "4"]
+    )
+    assert csv_lines(only_run(tmp_path).ruler_csv_path)[1:] == RULER_CSV_BEFORE_MATERIAL
 
 
 def test_resume_appends_to_the_csv_and_keeps_the_saved_ruler_games(
@@ -164,12 +197,14 @@ def test_resume_appends_to_the_csv_and_keeps_the_saved_ruler_games(
     checkpoint = run.checkpoints_dir / "checkpoint-2"
     main(["--generations", "1", "--workers", "1", "--resume", str(checkpoint)])
 
-    lines = csv_lines(run.ruler_csv_path)
-    assert len(lines) == 4
-    assert sum(line.startswith("generation,") for line in lines) == 1
-    assert [line.split(",")[0] for line in lines[1:]] == ["0", "1", "2"]
+    for csv_path in [run.ruler_csv_path, run.ruler_material_csv_path]:
+        lines = csv_lines(csv_path)
+        assert len(lines) == 4
+        assert sum(line.startswith("generation,") for line in lines) == 1
+        assert [line.split(",")[0] for line in lines[1:]] == ["0", "1", "2"]
     assert seen == [2]
     assert run.ruler_plot_path.stat().st_size > 0
+    assert run.ruler_material_plot_path.stat().st_size > 0
 
 
 def _row(generation: int, points_pct: float) -> RulerRow:

@@ -10,7 +10,7 @@
 >
 > **Arquivo morto:** [DECISIONS_ARCHIVE.md](DECISIONS_ARCHIVE.md) — itens encerrados saem dos dois documentos pra lá, inteiros. Consulta por ID.
 >
-> **Última mudança (2026-12-22):** Marcos M5 (padronização com o Function-Predictor: presets, fases e notebook) e M6 (régua mais dura: F12 e F13) planejados.
+> **Última mudança (2026-12-22):** Decidido o Stockfish como âncora única do Elo (1320) e a F14 entrou no marco da régua.
 
 ## Glossário
 
@@ -19,13 +19,10 @@
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **N1** | — | Saber se a evolução sozinha produz um bot que joga xadrez de verdade | — | [F19](#f19), [F20](#f20) | — | — | — |
-| **N2** | — | Saber se o bot está melhorando de geração em geração | — | [F12](#f12), [F13](#f13), [F18](#f18), [F22](#f22) | — | — | — |
+| **N2** | — | Saber se o bot está melhorando de geração em geração | — | [F12](#f12), [F13](#f13), [F18](#f18), [F22](#f22), [F23](#f23) | — | — | — |
 | **N3** | — | Jogar contra o bot numa tela bonita | — | [F18](#f18), [F20](#f20) | — | — | — |
 | **N4** | — | Rever as partidas que os bots jogaram | — | [F14](#f14) | — | — | — |
 | **N5** | — | Saber qual modelagem faz o bot evoluir melhor | — | [F15](#f15), [F16](#f16), [F17](#f17), [F21](#f21), [F22](#f22) | — | — | — |
-| [**F12**](#f12) | Feature | MaterialPlayer | M6 | — | Baixo | Bom | ⏳ |
-| [**F13**](#f13) | Feature | StockfishPlayer com força limitada | M6 | — | Médio | Médio | ⏳ |
-| [**F14**](#f14) | Feature | Rever partidas na tela web | — | — | Médio | Médio | 💤 |
 | [**F15**](#f15) | Spike | Saída de 3–4 números: a rede aponta a jogada direto | — | — | — | — | 🔍 |
 | [**F16**](#f16) | Spike | Comparar representações de entrada | — | — | Médio | Bom | 💤 |
 | [**F17**](#f17) | Spike | EvoX numa rede de forma fixa | — | — | — | — | 🔍 |
@@ -34,7 +31,7 @@
 | [**F20**](#f20) | Feature | Ajuste fino com partidas contra pessoas | — | — | — | — | 🔍 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (8 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (12 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -44,8 +41,12 @@
 | **D4** | — | Entrada: 64 números, um por casa, do ponto de vista de quem escolhe | — | [F16](#f16) | — | — | ✅ |
 | **D5** | — | Nota de cada partida: mate vale tudo, material decide a partida cortada | — | — | — | — | ✅ |
 | **D6** | — | Motor: NEAT primeiro | — | [F17](#f17) | — | — | ✅ |
+| [**F12**](#f12) | Feature | MaterialPlayer | M6 | — | — | — | ✅ |
+| [**F13**](#f13) | Feature | StockfishPlayer com força limitada | M6 | — | — | — | ✅ |
+| [**F14**](#f14) | Feature | Rever partidas na tela web | M6 | — | — | — | ✅ |
 | [**F21**](#f21) | Feature | Presets de mutação e fases no treino | M5 | — | — | — | ✅ |
 | [**F22**](#f22) | Feature | Notebook de análise de execuções | M5 | — | — | — | ✅ |
+| [**F23**](#f23) | Feature | Elo da liga gravado no arquivo do campeão | M6 | — | — | — | ✅ |
 
 </details>
 
@@ -57,8 +58,6 @@
 
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [**F12**](#f12) | Feature | MaterialPlayer | M6 · 1º | 0 | Baixo | Bom | ⏳ |
-| [**F13**](#f13) | Feature | StockfishPlayer com força limitada | M6 · 2º | 0 | Médio | Médio | ⏳ |
 | [**F15**](#f15) | Spike | Saída de 3–4 números: a rede aponta a jogada direto | — | 0 | — | — | 🔍 |
 | [**F17**](#f17) | Spike | EvoX numa rede de forma fixa | — | 0 | — | — | 🔍 |
 | [**F20**](#f20) | Feature | Ajuste fino com partidas contra pessoas | — | 0 | — | — | 🔍 |
@@ -86,12 +85,14 @@
 >
 > **Serve:** N2
 >
-> **Progresso:** 0/2 concluídos
+> **Progresso:** 4/4 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [**F12**](#f12) | Feature | MaterialPlayer | — | ⏳ Pendente |
-| 2 | [**F13**](#f13) | Feature | StockfishPlayer com força limitada | — | ⏳ Pendente |
+| 1 | [**F12**](#f12) | Feature | MaterialPlayer | — | ✅ Concluído |
+| 2 | [**F13**](#f13) | Feature | StockfishPlayer com força limitada | — | ✅ Concluído |
+| 3 | [**F23**](#f23) | Feature | Elo da liga gravado no arquivo do campeão | — | ✅ Concluído |
+| 4 | [**F14**](#f14) | Feature | Rever partidas na tela web | — | ✅ Concluído |
 
 ### Sem marco
 
@@ -107,16 +108,7 @@
 
 ## ⏳ Pendente
 
-| ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **F12** | Feature | MaterialPlayer | N2 | — | M6 | — | Baixo | Baixo | Médio | Bom |
-| **F13** | Feature | StockfishPlayer com força limitada | N2 | — | M6 | — | Médio | Médio | Médio | Médio |
-
-<a id="f12"></a>
-**F12 — MaterialPlayer.** Adversário fixo intermediário para a régua: aplica cada jogada legal e escolhe a que deixa a maior diferença de material (peão 1, cavalo 3, bispo 3, torre 5, dama 9), com sorteio entre as empatadas. Entra como segundo degrau da régua da F8 (aleatório → material), mais difícil de saturar que o aleatório.
-
-<a id="f13"></a>
-**F13 — StockfishPlayer com força limitada.** Usa o Stockfish (motor de xadrez gratuito) pelo `chess.engine` do python-chess, com `UCI_LimitStrength` e `UCI_Elo` no mínimo (cerca de 1320) ou `Skill Level` baixo e pouco tempo por lance. Entra na liga da F11 como segunda âncora, com Elo conhecido: o Elo do campeão passa a ser comparável com o de pessoas.
+> Nenhum item neste status.
 
 ---
 
@@ -143,13 +135,9 @@
 
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **F14** | Feature | Rever partidas na tela web | N4 | — | — | — | Médio | Baixo | Baixo | Médio |
 | **F16** | Spike | Comparar representações de entrada | N5 | D4 | — | — | Médio | Médio | Médio | Bom |
 | **F18** | Feature | Bot fala UCI | N2, N3 | — | — | — | Médio | Baixo | Médio | Bom |
 | **F19** | Feature | Olhar 2 lances à frente (minimax) | N1 | D3 | — | — | Médio | Médio | Médio | Bom |
-
-<a id="f14"></a>
-**F14 — Rever partidas na tela web.** Na tela da F9, carregar um PGN salvo (F3) e avançar ou voltar lance a lance, com a lista de lances ao lado. Hoje o PGN já abre em qualquer visualizador (inclusive a análise do lichess), por isso sem prioridade.
 
 <a id="f16"></a>
 **F16 — Comparar representações de entrada.** Pergunta: os 64 códigos da D4 são a melhor entrada? Candidatos: 768 entradas de 0 ou 1 (uma por casa × tipo de peça, cada peça separada desde o início, rede 12× maior) e entradas resumidas (~20 números: material por tipo, mobilidade, xeque, peões passados, controle do centro). Roda o treino da F7 com cada uma, mesmo orçamento de partidas, e compara pela régua (F8) e pela liga com Elo (F11).
@@ -166,14 +154,30 @@
 
 | ID | Tipo | Resumo | Serve | D# | Marco |
 | --- | --- | --- | --- | --- | --- |
+| **F12** | Feature | MaterialPlayer | N2 | — | M6 |
+| **F13** | Feature | StockfishPlayer com força limitada | N2 | — | M6 |
+| **F14** | Feature | Rever partidas na tela web | N4 | — | M6 |
 | **F21** | Feature | Presets de mutação e fases no treino | N5 | — | M5 |
 | **F22** | Feature | Notebook de análise de execuções | N2, N5 | — | M5 |
+| **F23** | Feature | Elo da liga gravado no arquivo do campeão | N2 | — | M6 |
+
+<a id="f12"></a>
+**F12 — MaterialPlayer.** `MaterialPlayer` (em `evochess/players/`) aplica cada jogada legal e escolhe a que deixa a maior vantagem de material para quem joga (peão 1, cavalo 3, bispo 3, torre 5, dama 9; xeque-mate vence qualquer captura), com sorteio reproduzível entre as empatadas. A tabela de material passou para `evochess/material.py`, usada também pela nota da partida cortada. Na régua, o campeão de cada geração joga `--ruler-games` partidas contra o aleatório e o mesmo número, com as mesmas aberturas, contra o MaterialPlayer; o resultado vai para `ruler_material.csv` e `ruler_material.png`, no formato do `ruler.csv`, que não mudou (o resultado contra o aleatório é igual ao de antes para a mesma semente). O notebook mostra as duas curvas e compara a régua do material entre execuções. Limitação: a régua passou a custar o dobro de partidas por geração.
+
+<a id="f13"></a>
+**F13 — StockfishPlayer com força limitada.** `StockfishPlayer` (em `evochess/players/`) abre o Stockfish pelo `chess.engine`, com `UCI_LimitStrength` e `UCI_Elo`, e recusa Elo fora do intervalo do executável. Na liga entram três jogadores fixos, com as mesmas aberturas: aleatório, MaterialPlayer (sempre) e Stockfish (quando ligado por `--stockfish CAMINHO`, `--stockfish auto` ou `EVOCHESS_STOCKFISH`). Com Stockfish, ele é a âncora única, fixa no `--stockfish-elo` (padrão 1320), e o aleatório e o MaterialPlayer têm Elo livre; sem ele, a âncora segue o aleatório em 0. Elo e tempo por lance (`--stockfish-time`, padrão 0,1 s) ficam no `training.json` e travados no `--resume`; o caminho do executável não é gravado. Cada worker abre um motor só, sob demanda. Os Elos dos fixos vão para `elo_fixed.csv` e aparecem como linhas no `elo.png` e no notebook. Limitações: o `UCI_Elo` é calibrado em partidas mais longas, então com 0,1 s por lance o Stockfish joga um pouco abaixo do número; as partidas contra ele não se reproduzem exatamente pela semente; o fechamento do motor nos workers usa um gancho interno do CPython (`threading._register_atexit`).
+
+<a id="f14"></a>
+**F14 — Rever partidas na tela web.** A aba "Rever partida" (`/rever`, ao lado de "Jogar") abre um PGN da lista de `runs/matches` ou do computador e anda por ele lance a lance, no layout da variante 2 do desenho com a impeccable: tabuleiro à esquerda, painel à direita com a escolha da partida, quem jogou, o resultado com o término, a tabela de lances (nº, brancas, pretas) e as setas. Clicar num lance vai à posição; ← → e Home/End navegam; o último lance fica marcado. O servidor resolve o PGN com o python-chess (`evochess/web/review.py`; rotas `GET /api/matches`, `GET /api/matches/{nome}` só para nomes da listagem, `POST /api/pgn` com limite de 1 MB). A pedido do dono, o seletor de partida virou um dropdown próprio no estilo do shadcn (duas linhas por partida, teclado e leitores de tela), e os controles das duas telas deixaram de parecer nativos (selects com chevron, botões de 40 px, "Nova partida" como primário), com espaçamentos mais próximos. Estados: nenhuma partida aberta, `runs/matches` vazio e arquivo inválido. Limitações: de um arquivo com várias partidas, só a primeira é lida; a tela de jogo com adversário campeão deixa o tabuleiro abaixo da dobra em 1366×768.
 
 <a id="f21"></a>
 **F21 — Presets de mutação e fases no treino.** O `evochess-train` ganhou `--preset` (explore e refine, em `evochess/training/presets/`, só com as chaves que diferem do `neat_config.ini`), `--set chave=valor` repetível e `--new-phase` no `--resume`. A ordem é base, preset, `--set`; chave inexistente é recusada com a lista das válidas, e `num_inputs`, `num_outputs`, `pop_size` e `seed` são recusadas dizendo de onde vêm. Cada execução grava `phases.json` (geração de início, preset, cópia dos valores do preset e `--set` de cada fase); retomar com preset ou `--set` diferentes da fase atual é recusado mostrando gravado × pedido, e `--new-phase` abre a fase na geração do checkpoint e passa o config dela ao `restore_checkpoint`. Execução antiga retoma como fase única sem preset. Lógica em `neat_setup.py` (montagem do config da fase) e `run_dir.py` (fases); guia em `docs/TRAINING.md`. Limitação: os números dos presets são um ponto de partida, sem treino longo que os compare.
 
 <a id="f22"></a>
 **F22 — Notebook de análise de execuções.** `notebooks/analysis.ipynb` não treina: lê as execuções de `runs/` (ou de `EVOCHESS_RUNS`) e mostra os parâmetros e as fases, a nota máxima e média do torneio, as espécies e o tamanho da rede do campeão, a régua contra o aleatório, o Elo da liga e a comparação de várias execuções (régua e Elo lado a lado), com as trocas de fase marcadas nos gráficos. A lógica mora em `evochess/analysis.py`; o treino passou a gravar `generations.csv` (nota máxima e média, espécies, nós e conexões do campeão, segundos), regravado sem duplicar ao retomar. Execução antiga sem esse arquivo, ou com a liga desligada, mostra uma frase no lugar do gráfico. O notebook vai para o git sem saídas, e um teste o executa inteiro com nbclient (cerca de 3 s) e confere que ele está limpo; `notebook` entrou no grupo dev. Limitação: o Elo de execuções diferentes só compartilha a âncora (aleatório = 0), então a comparação de Elo entre elas é aproximada.
+
+<a id="f23"></a>
+**F23 — Elo da liga gravado no arquivo do campeão.** Depois do ajuste de cada rodada da liga, o campeão da geração é regravado em `champions/gen-NNNN.pkl` com `league_elo` e `league_anchor` (por exemplo "Stockfish 1320") no próprio genoma; os campeões de rodadas anteriores ficam com o valor da rodada deles. A gravação parte do arquivo, não do genoma vivo na população, para o Elo não passar a outras gerações. `champion_elo(genome)` lê o valor (None para campeão fora da liga ou de execução antiga); a tela de jogo mostra "Geração 40 · Elo 812" na lista de campeões, e o resumo do notebook cita o Elo gravado do último campeão da liga. A liga roda nas mesmas gerações e nada muda na nota do torneio nem na seleção. Limitação: a lista de campeões da tela abre os arquivos das gerações de rodada a cada chamada.
 
 ---
 

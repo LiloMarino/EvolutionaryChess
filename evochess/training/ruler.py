@@ -1,8 +1,10 @@
-"""Régua: o campeão de cada geração joga contra o RandomPlayer, fora da nota do torneio."""
+"""Régua: o campeão de cada geração joga contra dois adversários fixos, o RandomPlayer e o
+MaterialPlayer, fora da nota do torneio."""
 
 import csv
 import random
 from dataclasses import astuple, dataclass, fields
+from enum import Enum
 from multiprocessing.pool import Pool
 from pathlib import Path
 
@@ -12,7 +14,7 @@ from matplotlib.ticker import MaxNLocator
 from neat.reporting import BaseReporter
 
 from evochess.match import MatchResult, Termination, play_match
-from evochess.players import NetworkPlayer, RandomPlayer
+from evochess.players import MaterialPlayer, NetworkPlayer, Player, RandomPlayer
 from evochess.training.neat_setup import create_network
 from evochess.training.run_dir import RunDir
 from evochess.training.tournament import (
@@ -31,6 +33,18 @@ def validate_ruler_games(ruler_games: int) -> None:
     validate_even_games("ruler_games", ruler_games)
 
 
+class RulerOpponent(Enum):
+    """Os degraus da régua, do mais fácil ao mais difícil; o valor é o nome do jogador."""
+
+    RANDOM = "RandomPlayer"
+    MATERIAL = "MaterialPlayer"
+
+    def create_player(self, seed: int) -> Player:
+        if self is RulerOpponent.MATERIAL:
+            return MaterialPlayer(seed=seed)
+        return RandomPlayer(seed=seed)
+
+
 @dataclass(frozen=True)
 class RulerGameSpec:
     """Uma partida da régua: a cor do campeão e a seed da abertura e dos jogadores."""
@@ -45,7 +59,7 @@ class RulerGame:
 
     champion_is_white: bool
     termination: Termination
-    # Material do campeão menos o do Random no fim da partida.
+    # Material do campeão menos o do adversário no fim da partida.
     champion_material_diff: int
     champion_score: float
 
@@ -62,7 +76,8 @@ class RulerGame:
 
 @dataclass(frozen=True)
 class RulerRow:
-    """Uma linha do `ruler.csv`: a régua de uma geração. `points_pct` vai de 0 a 100 e
+    """Uma linha do `ruler.csv` (contra o RandomPlayer) ou do `ruler_material.csv` (contra o
+    MaterialPlayer): a régua de uma geração contra um adversário. `points_pct` vai de 0 a 100 e
     `avg_score_d5` é a nota média de 0 a 1."""
 
     generation: int
@@ -82,15 +97,15 @@ CSV_COLUMNS = [field.name for field in fields(RulerRow)]
 
 
 def make_ruler_schedule(ruler_games: int, seed: int, generation: int) -> list[RulerGameSpec]:
-    """As partidas da geração: cada abertura sorteada é jogada com o campeão de brancas e de
-    pretas. As seeds derivam da seed da execução e da geração."""
+    """As partidas da geração contra cada adversário: cada abertura sorteada é jogada com o
+    campeão de brancas e de pretas. As seeds derivam da seed da execução e da geração."""
     validate_ruler_games(ruler_games)
     return draw_ruler_specs(random.Random(f"{seed}:ruler:{generation}"), ruler_games)
 
 
 def draw_ruler_specs(rng: random.Random, games: int) -> list[RulerGameSpec]:
-    """`games` partidas contra o RandomPlayer: cada abertura sorteada de `rng` é jogada com o
-    campeão de brancas e de pretas."""
+    """`games` partidas contra um adversário fixo: cada abertura sorteada de `rng` é jogada com
+    o campeão de brancas e de pretas."""
     specs: list[RulerGameSpec] = []
     for _ in range(games // 2):
         opening_seed = rng.getrandbits(SEED_BITS)
@@ -143,19 +158,45 @@ def play_ruler_game(
     spec: RulerGameSpec,
     config: neat.Config,
     max_plies: int,
+    opponent: RulerOpponent = RulerOpponent.RANDOM,
 ) -> RulerGame:
-    """Joga uma partida da régua; jogadores e abertura derivam de `spec.seed`."""
+    """Joga uma partida da régua contra `opponent`; jogadores e abertura derivam de
+    `spec.seed`."""
+    return play_champion_game(
+        genome, spec, config, max_plies, opponent.create_player(spec.seed + 2)
+    )
+
+
+def play_champion_game(
+    genome: neat.DefaultGenome,
+    spec: RulerGameSpec,
+    config: neat.Config,
+    max_plies: int,
+    opponent_player: Player,
+) -> RulerGame:
+    """Joga uma partida do campeão contra um jogador já criado, na cor de `spec`; o campeão e a
+    abertura derivam de `spec.seed`."""
     champion = NetworkPlayer(create_network(genome, config), name="Campeão", seed=spec.seed + 1)
-    opponent = RandomPlayer(seed=spec.seed + 2)
-    white, black = (champion, opponent) if spec.champion_is_white else (opponent, champion)
+    white, black = (
+        (champion, opponent_player) if spec.champion_is_white else (opponent_player, champion)
+    )
     result = play_match(white, black, max_plies=max_plies, seed=spec.seed)
     return RulerGame.from_match(result, spec.champion_is_white)
 
 
-def _play_ruler_task(task: tuple[neat.DefaultGenome, RulerGameSpec]) -> RulerGame:
-    genome, spec = task
+def _play_ruler_task(
+    task: tuple[neat.DefaultGenome, RulerGameSpec, RulerOpponent],
+) -> RulerGame:
+    genome, spec, opponent = task
     context = worker_context()
-    return play_ruler_game(genome, spec, context.config, context.max_plies)
+    return play_ruler_game(genome, spec, context.config, context.max_plies, opponent)
+
+
+def ruler_paths(run: RunDir, opponent: RulerOpponent) -> tuple[Path, Path]:
+    """CSV e gráfico da régua contra `opponent` na pasta da execução."""
+    if opponent is RulerOpponent.MATERIAL:
+        return run.ruler_material_csv_path, run.ruler_material_plot_path
+    return run.ruler_csv_path, run.ruler_plot_path
 
 
 def append_row(row: RulerRow, path: Path) -> None:
@@ -190,8 +231,10 @@ def read_rows(path: Path) -> list[RulerRow]:
         ]
 
 
-def plot_ruler(csv_path: Path, plot_path: Path) -> None:
-    """Gráfico com uma geração por ponto, lendo o CSV inteiro."""
+def plot_ruler(
+    csv_path: Path, plot_path: Path, opponent: RulerOpponent = RulerOpponent.RANDOM
+) -> None:
+    """Gráfico com uma geração por ponto, lendo o CSV inteiro da régua contra `opponent`."""
     rows = read_rows(csv_path)
     games = rows[-1].games
     generations = [row.generation for row in rows]
@@ -218,7 +261,7 @@ def plot_ruler(csv_path: Path, plot_path: Path) -> None:
     axes.set_xlabel("Geração")
     axes.set_ylabel(f"% (de {games} partidas por geração)")
     axes.set_title(
-        f"Campeão de cada geração contra o RandomPlayer (de {games} partidas por geração)"
+        f"Campeão de cada geração contra o {opponent.value} (de {games} partidas por geração)"
     )
     axes.grid(alpha=0.3)
     axes.legend(loc="lower right")
@@ -229,19 +272,27 @@ def format_number(value: float, decimals: int) -> str:
     return f"{value:.{decimals}f}".replace(".", ",")
 
 
-def format_line(row: RulerRow) -> str:
+def format_result(row: RulerRow) -> str:
     points = format_number(row.points, 0 if row.points.is_integer() else 1)
     return (
-        f"Régua: {points} de {row.games} pontos ({row.points_pct:.0f}%) — "
+        f"{points} de {row.games} pontos ({row.points_pct:.0f}%) — "
         f"{row.wins} V, {row.draws} E, {row.losses} D; "
         f"nota média {format_number(row.avg_score_d5, 2)}"
     )
 
 
+def format_line(row: RulerRow, material: RulerRow | None = None) -> str:
+    """Linha da régua da geração: contra o aleatório e, se houver, contra o material."""
+    line = f"Régua: {format_result(row)}"
+    if material is not None:
+        line += f" | contra material: {format_result(material)}"
+    return line
+
+
 class RulerReporter(BaseReporter):
-    """Depois de cada geração, joga a régua do campeão dela no pool do torneio e grava CSV e
-    gráfico. Registrado depois do reporter de progresso, a linha da régua vem depois da do
-    torneio."""
+    """Depois de cada geração, joga a régua do campeão dela no pool do torneio, contra cada
+    adversário, e grava um CSV e um gráfico por adversário. Registrado depois do reporter de
+    progresso, a linha da régua vem depois da do torneio."""
 
     def __init__(self, run: RunDir, pool: Pool, ruler_games: int, seed: int) -> None:
         validate_ruler_games(ruler_games)
@@ -265,9 +316,16 @@ class RulerReporter(BaseReporter):
         species: neat.DefaultSpeciesSet,
         best_genome: neat.DefaultGenome,
     ) -> None:
+        # As mesmas aberturas para os dois adversários, numa leva só no pool.
         specs = make_ruler_schedule(self._ruler_games, self._seed, self._generation)
-        games = self._pool.map(_play_ruler_task, [(best_genome, spec) for spec in specs])
-        row = aggregate(self._generation, games)
-        append_row(row, self._run.ruler_csv_path)
-        plot_ruler(self._run.ruler_csv_path, self._run.ruler_plot_path)
-        print(format_line(row), flush=True)
+        opponents = list(RulerOpponent)
+        tasks = [(best_genome, spec, opponent) for opponent in opponents for spec in specs]
+        games = self._pool.map(_play_ruler_task, tasks)
+        rows: dict[RulerOpponent, RulerRow] = {}
+        for index, opponent in enumerate(opponents):
+            opponent_games = games[index * len(specs) : (index + 1) * len(specs)]
+            rows[opponent] = aggregate(self._generation, opponent_games)
+            csv_path, plot_path = ruler_paths(self._run, opponent)
+            append_row(rows[opponent], csv_path)
+            plot_ruler(csv_path, plot_path, opponent)
+        print(format_line(rows[RulerOpponent.RANDOM], rows[RulerOpponent.MATERIAL]), flush=True)

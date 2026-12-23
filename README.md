@@ -69,6 +69,8 @@ O comando sobe um servidor local e imprime o endereço (por padrão http://127.0
 deixa escolher a cor, o adversário (o RandomPlayer ou um campeão de qualquer geração salva nas
 execuções de `runs/`, ajustável com `--runs-dir`) e começar uma nova partida: as peças se arrastam
 no tabuleiro, as casas legais aparecem ao pegar uma peça e a promoção pergunta a peça. Ao fim da
-partida, o botão "Baixar PGN" grava a partida. O tabuleiro é o
+partida, o botão "Baixar PGN" grava a partida. A aba "Rever partida" abre uma partida salva, das
+gravadas em `runs/matches` pelo `evochess-match` ou um `.pgn` do computador, e anda por ela lance a
+lance (clicando na lista de lances ou com as setas do teclado). O tabuleiro é o
 [cm-chessboard](https://github.com/shaack/cm-chessboard), carregado de um CDN: a tela precisa de
 internet.

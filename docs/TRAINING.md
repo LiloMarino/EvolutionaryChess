@@ -25,10 +25,12 @@ Elas valem só na criação da execução; ao retomar, os valores são os gravad
 | `--hall-games` | dessas partidas, quantas são contra campeões de gerações passadas | 4 |
 | `--hall-size` | quantos campeões antigos são sorteados por geração | 10 |
 | `--max-plies` | limite de lances por partida | 200 |
-| `--ruler-games` | partidas do campeão contra o jogador aleatório, a régua | 20 |
+| `--ruler-games` | partidas do campeão contra cada adversário da régua (o jogador aleatório e o de material), com as mesmas aberturas | 20 |
 | `--league-every` | a cada quantas gerações o campeão joga a liga com Elo (0 desliga) | 5 |
 | `--league-opponents` | campeões antigos enfrentados em cada rodada da liga | 8 |
-| `--league-games` | partidas contra cada adversário da liga | 6 |
+| `--league-games` | partidas contra cada adversário da liga (campeões antigos e jogadores fixos) | 6 |
+| `--stockfish-elo` | Elo do Stockfish na liga (só com o Stockfish ligado, veja abaixo) | 1320 |
+| `--stockfish-time` | segundos por lance do Stockfish | 0,1 |
 | `--seed` | semente do sorteio, para repetir uma execução | sorteada |
 
 Duas opções valem em qualquer chamada: `--workers` (quantos processos jogam as partidas, padrão
@@ -89,6 +91,42 @@ uv run evochess-train --generations 50 --resume runs/20261222-103000/checkpoints
 
 No exemplo, as gerações 0 a 49 rodam com o explore e as gerações 50 a 99 com o refine.
 
+## Stockfish na liga
+
+Na liga, o campeão também joga contra jogadores fixos: o aleatório e o de material, sempre, e o
+Stockfish, se você pedir. O Stockfish é um motor de xadrez gratuito, instalado à parte, e joga
+com a força limitada pelo próprio motor. Com ele, o Elo da liga é ancorado no Stockfish (1320
+fixo, por padrão), e o Elo do campeão fica na escala aproximada de pessoas. Sem ele, a âncora é o
+jogador aleatório em 0, e o Elo só mede a distância do acaso.
+
+Para instalar, baixe o Stockfish no site oficial (stockfishchess.org). No Linux também há o
+pacote `stockfish` da distribuição. No Windows, baixe o executável, descompacte e passe o
+caminho do `.exe`.
+
+| Opção | O que faz | Padrão |
+| --- | --- | --- |
+| `--stockfish CAMINHO` | liga o Stockfish na liga; `--stockfish auto` procura `stockfish` no PATH | a variável `EVOCHESS_STOCKFISH`; sem ela, sem Stockfish |
+| `--stockfish-elo` | Elo do Stockfish, que fica fixo e é a âncora | 1320 (o mínimo do Stockfish 16) |
+| `--stockfish-time` | segundos por lance do Stockfish | 0,1 |
+
+```
+uv run evochess-train --generations 100 --stockfish "C:\stockfish\stockfish-windows-x86-64.exe"
+```
+
+O Elo e o tempo ficam gravados na execução e não mudam ao retomar. O caminho não fica gravado,
+porque muda de uma máquina para outra: ao retomar uma execução com Stockfish, passe o caminho de
+novo com `--stockfish` (ou deixe a variável `EVOCHESS_STOCKFISH` definida). O Stockfish só joga
+na liga, então pedi-lo com `--league-every 0` é recusado.
+
+Duas ressalvas:
+
+- O `UCI_Elo` do Stockfish é calibrado em partidas mais longas. Com 0,1 s por lance, ele joga um
+  pouco abaixo do número pedido, então o Elo do campeão sai um pouco acima do que seria.
+- Custo: cada rodada da liga ganha `--league-games` partidas contra o Stockfish, e cada lance
+  dele leva o tempo de `--stockfish-time`. Com os padrões (6 partidas, 0,1 s por lance, até 200
+  lances por partida, metade deles do Stockfish), são até uns 60 s de processador a mais por
+  rodada, divididos entre os workers.
+
 ## O que fica na pasta da execução
 
 | Arquivo | O que guarda |
@@ -97,17 +135,25 @@ No exemplo, as gerações 0 a 49 rodam com o explore e as gerações 50 a 99 com
 | `training.json` | as opções do torneio e a semente |
 | `phases.json` | as fases: geração de início, preset, valores do preset e os `--set` |
 | `checkpoints/` | o estado do treino a cada geração, para retomar |
-| `champions/` | o campeão de cada geração, que a tela de jogo (`evochess-play`) carrega |
+| `champions/` | o campeão de cada geração, que a tela de jogo (`evochess-play`) carrega; os que jogaram a liga levam no arquivo o Elo da rodada e a âncora dela |
 | `generations.csv` | uma linha por geração: nota máxima e média do torneio, espécies, nós e conexões do campeão e o tempo da geração |
 | `ruler.csv` e `ruler.png` | a régua: o campeão contra o jogador aleatório, geração a geração |
+| `ruler_material.csv` e `ruler_material.png` | o segundo degrau da régua: o campeão contra o jogador de material, que faz a jogada que deixa mais material para ele, no mesmo formato |
 | `league.csv`, `elo.csv` e `elo.png` | a liga de campeões e o Elo de cada um |
+| `elo_fixed.csv` | o Elo dos jogadores fixos da liga (o aleatório, o de material e, se ligado, o Stockfish) em cada rodada |
+
+O Elo gravado no arquivo de um campeão é o que o ajuste da rodada em que ele entrou na liga deu a
+ele. As rodadas seguintes refazem o ajuste com todas as partidas, e o número dele no `elo.csv` pode
+mudar; o do arquivo fica como era naquela rodada. A tela de jogo mostra esse Elo ao lado da
+geração.
 
 O `phases.json` guarda uma cópia dos valores do preset do momento em que a fase abriu: mudar o
 arquivo do preset depois não muda uma fase já gravada. Uma execução criada antes das fases (sem
 `phases.json`) retoma como uma fase só, sem preset.
 
 Ao retomar de um checkpoint, as gerações dele em diante são jogadas de novo: o
-`generations.csv`, o `ruler.csv` e o `league.csv` trocam as linhas dessas gerações pelas novas.
+`generations.csv`, o `ruler.csv`, o `ruler_material.csv`, o `league.csv` e o `elo_fixed.csv`
+trocam as linhas dessas gerações pelas novas.
 
 ## Analisar as execuções
 
@@ -127,9 +173,11 @@ defina a variável de ambiente `EVOCHESS_RUNS` antes de abrir o Jupyter. As seç
    geração, então não mostra sozinha se o bot ficou mais forte.
 3. **Espécies e tamanho da rede**: quantas espécies há e quantos nós e conexões tem a rede do
    campeão.
-4. **A régua**: os pontos do campeão contra o jogador aleatório, geração a geração.
-5. **O Elo da liga**: o Elo de cada campeão da liga, com o jogador aleatório em 0.
-6. **Comparar execuções**: a régua e o Elo de várias execuções lado a lado.
+4. **A régua**: os pontos do campeão contra o jogador aleatório e contra o de material, geração
+   a geração.
+5. **O Elo da liga**: o Elo de cada campeão da liga, com uma linha para cada jogador fixo; a
+   âncora é o Stockfish, se a execução o tem, senão o jogador aleatório em 0.
+6. **Comparar execuções**: as duas réguas e o Elo de várias execuções lado a lado.
 
 Os gráficos de uma execução marcam com uma linha pontilhada onde cada fase começa. Uma execução
 antiga sem `generations.csv`, ou com a liga desligada, mostra só as seções que têm dado.

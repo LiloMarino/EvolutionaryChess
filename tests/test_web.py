@@ -1,9 +1,12 @@
+import os
 import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import chess
+import chess.pgn
+import neat
 import pytest
 from fastapi.testclient import TestClient
 from starlette.testclient import WebSocketTestSession
@@ -11,9 +14,19 @@ from test_match import FOOLS_MATE, SCHOLARS_MATE, STALEMATE_IN_19, ScriptedPlaye
 
 import evochess.web.cli as cli_module
 import evochess.web.game as game_module
+from evochess.match import play_match, save_pgn
 from evochess.players import Player
-from evochess.training.run_dir import RunChampions, RunDir, list_champion_runs
+from evochess.training.run_dir import (
+    ChampionElo,
+    RunChampions,
+    RunDir,
+    TrainingSettings,
+    list_champion_runs,
+    save_champion,
+    save_champion_elo,
+)
 from evochess.web.app import create_app
+from evochess.web.review import MAX_PGN_BYTES
 
 RANDOM = {"kind": "random"}
 
@@ -111,8 +124,23 @@ def test_opponents_endpoint(tmp_path: Path) -> None:
     client = TestClient(create_app(tmp_path))
     assert client.get("/api/opponents").json() == {
         "random": {"name": "RandomPlayer"},
-        "runs": [{"name": "20260101-100000", "generations": [0, 2]}],
+        "runs": [{"name": "20260101-100000", "generations": [0, 2], "elos": {}}],
     }
+
+
+def test_opponents_endpoint_sends_the_elo_recorded_by_the_league(tmp_path: Path) -> None:
+    run = make_run(tmp_path, "20260101-100000", [])
+    TrainingSettings(games_per_bot=2, max_plies=10, seed=1, ruler_games=2, league_every=2).save(
+        run.settings_path
+    )
+    for generation in (0, 1, 2):
+        save_champion(neat.DefaultGenome(generation), run.champion_path(generation))
+    save_champion_elo(run.champion_path(2), ChampionElo(812.4, "Stockfish 1320"))
+    client = TestClient(create_app(tmp_path))
+    (listed,) = client.get("/api/opponents").json()["runs"]
+    assert listed["generations"] == [0, 1, 2]
+    # A geração 0 jogou a liga sem Elo gravado (execução antiga); a 1 não jogou.
+    assert listed["elos"] == {"2": {"elo": 812.4, "anchor": "Stockfish 1320"}}
 
 
 # Arquivos estáticos
@@ -123,8 +151,212 @@ def test_serves_the_page_and_its_assets(tmp_path: Path) -> None:
     index = client.get("/")
     assert index.status_code == 200
     assert "Nova partida" in index.text
-    for asset in ["app.js", "style.css"]:
+    for asset in ["app.js", "review.js", "style.css"]:
         assert client.get(f"/static/{asset}").status_code == 200
+
+
+def test_both_pages_have_the_tabs(tmp_path: Path) -> None:
+    client = TestClient(create_app(tmp_path))
+    review = client.get("/rever")
+    assert review.status_code == 200
+    assert "<h1>Rever partida</h1>" in review.text
+    assert "/static/review.js" in review.text
+    for page in [client.get("/").text, review.text]:
+        assert 'href="/"' in page
+        assert 'href="/rever"' in page
+
+
+def test_review_page_has_the_match_picker(tmp_path: Path) -> None:
+    review = TestClient(create_app(tmp_path)).get("/rever").text
+    # Seletor de partida próprio (gatilho e lista acessíveis), não um <select> nativo.
+    assert 'id="saved"' in review
+    assert 'role="combobox"' in review
+    assert 'aria-controls="saved-list"' in review
+    assert 'role="listbox"' in review
+    assert "<select" not in review
+    assert 'id="open-file"' in review
+
+
+# Rever partidas
+
+
+def save_match(matches_dir: Path, name: str, ucis: list[str], mtime: float, **headers: str) -> Path:
+    board = chess.Board(headers.get("FEN", chess.STARTING_FEN))
+    for uci in ucis:
+        board.push_uci(uci)
+    game = chess.pgn.Game.from_board(board)
+    for key, value in headers.items():
+        game.headers[key] = value
+    path = matches_dir / f"{name}.pgn"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(str(game), encoding="utf-8")
+    os.utime(path, (mtime, mtime))
+    return path
+
+
+def expected_plies(ucis: list[str], fen: str = chess.STARTING_FEN) -> list[dict[str, str]]:
+    board = chess.Board(fen)
+    plies: list[dict[str, str]] = []
+    for uci in ucis:
+        move = chess.Move.from_uci(uci)
+        san = board.san(move)
+        board.push(move)
+        plies.append({"san": san, "fen": board.fen(), "from": uci[:2], "to": uci[2:4]})
+    return plies
+
+
+def test_missing_matches_dir_lists_nothing(tmp_path: Path) -> None:
+    client = TestClient(create_app(tmp_path))
+    assert client.get("/api/matches").json() == {"matches": []}
+
+
+def test_matches_are_listed_newest_first_with_players_result_and_moves(tmp_path: Path) -> None:
+    matches = tmp_path / "matches"
+    save_match(matches, "old", FOOLS_MATE, 1000, White="A", Black="B")
+    save_match(matches, "new", SCHOLARS_MATE, 2000, White="Campeão", Black="Stockfish 1320")
+    (matches / "broken.pgn").write_text("não é PGN", encoding="utf-8")
+    os.utime(matches / "broken.pgn", (500, 500))
+    (matches / "notes.txt").write_text("", encoding="utf-8")
+    client = TestClient(create_app(tmp_path))
+    assert client.get("/api/matches").json() == {
+        "matches": [
+            {
+                "name": "new",
+                "readable": True,
+                "white": "Campeão",
+                "black": "Stockfish 1320",
+                "result": "1-0",
+                "moves": 4,
+            },
+            {
+                "name": "old",
+                "readable": True,
+                "white": "A",
+                "black": "B",
+                "result": "0-1",
+                "moves": 2,
+            },
+            {
+                "name": "broken",
+                "readable": False,
+                "white": None,
+                "black": None,
+                "result": None,
+                "moves": None,
+            },
+        ]
+    }
+
+
+def test_listed_match_comes_with_its_plies_and_positions(tmp_path: Path) -> None:
+    save_match(tmp_path / "matches", "20261222-191503", SCHOLARS_MATE, 1000, White="A", Black="B")
+    client = TestClient(create_app(tmp_path))
+    response = client.get("/api/matches/20261222-191503")
+    assert response.status_code == 200
+    assert response.json() == {
+        "headers": {"White": "A", "Black": "B", "Result": "1-0"},
+        "ending": "xeque-mate",
+        "start": chess.STARTING_FEN,
+        "moves": 4,
+        "plies": expected_plies(SCHOLARS_MATE),
+    }
+
+
+def test_match_saved_by_evochess_match_is_read(tmp_path: Path) -> None:
+    result = play_match(
+        ScriptedPlayer(STALEMATE_IN_19[0::2]),
+        ScriptedPlayer(STALEMATE_IN_19[1::2]),
+        opening_plies=0,
+    )
+    save_pgn(result, tmp_path / "matches" / "draw.pgn")
+    client = TestClient(create_app(tmp_path))
+    match = client.get("/api/matches/draw").json()
+    assert match["headers"]["Result"] == "1/2-1/2"
+    assert match["ending"] == "afogamento"
+    assert match["plies"] == expected_plies(STALEMATE_IN_19)
+
+
+def test_cut_match_keeps_the_termination_header(tmp_path: Path) -> None:
+    result = play_match(
+        ScriptedPlayer(SCHOLARS_MATE[0::2]),
+        ScriptedPlayer(SCHOLARS_MATE[1::2]),
+        max_plies=4,
+        opening_plies=0,
+    )
+    save_pgn(result, tmp_path / "matches" / "cut.pgn")
+    match = TestClient(create_app(tmp_path)).get("/api/matches/cut").json()
+    assert match["headers"]["Termination"] == "unterminated"
+    assert match["ending"] == "cortada no limite de lances"
+
+
+@pytest.mark.parametrize(
+    "name", ["missing", "..%2Fsecret", "%2Fetc%2Fpasswd", "../secret", "game.pgn"]
+)
+def test_unlisted_match_name_is_not_found(tmp_path: Path, name: str) -> None:
+    save_match(tmp_path / "matches", "game", FOOLS_MATE, 1000)
+    save_match(tmp_path, "secret", FOOLS_MATE, 1000)
+    client = TestClient(create_app(tmp_path))
+    assert client.get(f"/api/matches/{name}").status_code == 404
+
+
+def test_absolute_path_is_not_found(tmp_path: Path) -> None:
+    secret = save_match(tmp_path, "secret", FOOLS_MATE, 1000)
+    client = TestClient(create_app(tmp_path))
+    assert client.get(f"/api/matches/{secret.with_suffix('')}").status_code == 404
+
+
+def test_unreadable_listed_match_is_a_bad_request(tmp_path: Path) -> None:
+    (tmp_path / "matches").mkdir()
+    (tmp_path / "matches" / "broken.pgn").write_text("não é PGN", encoding="utf-8")
+    response = TestClient(create_app(tmp_path)).get("/api/matches/broken")
+    assert response.status_code == 400
+    assert "não tem lances" in response.json()["detail"]
+
+
+def test_uploaded_pgn_is_read(tmp_path: Path) -> None:
+    pgn = '[White "Eu"]\n[Black "Bot"]\n[Result "0-1"]\n\n1. f3 e5 2. g4 Qh4# 0-1\n'
+    response = TestClient(create_app(tmp_path)).post("/api/pgn", content=pgn)
+    assert response.status_code == 200
+    assert response.json() == {
+        "headers": {"White": "Eu", "Black": "Bot", "Result": "0-1"},
+        "ending": "xeque-mate",
+        "start": chess.STARTING_FEN,
+        "moves": 2,
+        "plies": expected_plies(FOOLS_MATE),
+    }
+
+
+@pytest.mark.parametrize(
+    ("pgn", "message"),
+    [
+        ("", "não tem lances"),
+        ("isto não é um PGN", "não tem lances"),
+        ('[White "A"]\n\n*', "não tem lances"),
+        ("1. e4 e5 2. Kxe8 *", "depois de 2 meio-lances"),
+        ('[FEN "não é FEN"]\n\n1. e4 *', "FEN"),
+    ],
+)
+def test_invalid_uploaded_pgn_is_a_bad_request(tmp_path: Path, pgn: str, message: str) -> None:
+    response = TestClient(create_app(tmp_path)).post("/api/pgn", content=pgn)
+    assert response.status_code == 400
+    assert message in response.json()["detail"]
+
+
+def test_uploaded_pgn_over_the_limit_is_refused(tmp_path: Path) -> None:
+    pgn = "1. e4 e5 " + " " * MAX_PGN_BYTES
+    response = TestClient(create_app(tmp_path)).post("/api/pgn", content=pgn)
+    assert response.status_code == 413
+    assert "1 MB" in response.json()["detail"]
+
+
+def test_match_with_a_start_position_in_the_header(tmp_path: Path) -> None:
+    fen = "4k3/8/8/8/8/8/4P3/4K3 b - - 0 7"
+    save_match(tmp_path / "matches", "endgame", ["e8d7", "e2e4", "d7e6"], 1000, FEN=fen, SetUp="1")
+    match = TestClient(create_app(tmp_path)).get("/api/matches/endgame").json()
+    assert match["start"] == fen
+    assert match["plies"] == expected_plies(["e8d7", "e2e4", "d7e6"], fen)
+    # O primeiro meio-lance é das pretas: a tabela tem 7... Kd7, 8. e4 Ke6.
+    assert match["moves"] == 2
 
 
 # Adversário
