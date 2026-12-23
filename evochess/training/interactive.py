@@ -12,6 +12,7 @@ import os
 import re
 import shlex
 import shutil
+import subprocess
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -318,7 +319,12 @@ def step_generations(ctx: Context, draft: Draft) -> bool:
 
 
 def command_line(argv: Sequence[str]) -> str:
-    return shlex.join(["uv", "run", "evochess-train", *argv])
+    """O comando para colar no shell do sistema."""
+    words = ["uv", "run", "evochess-train", *argv]
+    if os.name == "nt":
+        # Barra normal e aspas duplas: a linha vale no cmd, no PowerShell e no Git Bash.
+        return subprocess.list2cmdline([word.replace("\\", "/") for word in words])
+    return shlex.join(words)
 
 
 def summary_lines(draft: Draft) -> list[str]:
@@ -409,7 +415,8 @@ def print_next_steps(console: Console, argv: Sequence[str], run: Path | None, ra
     console.print()
     console.print("[bold]Próximos passos[/]")
     for number, (action, command) in enumerate(steps, 1):
-        console.print(f"  {number}. {escape(action)}  [dim]{escape(command)}[/]")
+        # soft_wrap: o comando longo sai numa linha só, inteiro para copiar.
+        console.print(f"  {number}. {escape(action)}  [dim]{escape(command)}[/]", soft_wrap=True)
 
 
 def execute(

@@ -1,5 +1,6 @@
 import dataclasses
 import random
+import signal
 from collections import Counter
 
 import pytest
@@ -12,6 +13,7 @@ from evochess.training.tournament import (
     Pair,
     PairOutcome,
     TournamentEvaluator,
+    create_pool,
     draw_hall,
     hall_rng,
     make_hall_pairs,
@@ -256,3 +258,8 @@ def test_hall_does_not_change_the_sibling_pairing_rng(hall_setup):
     by_id = dict(genomes)
     sibling_tasks = [(by_id[p.first], by_id[p.second], p.seed) for p in expected]
     assert pool.tasks[: len(sibling_tasks)] == sibling_tasks
+
+
+def test_pool_workers_leave_ctrl_c_to_the_main_process():
+    with create_pool(load_neat_config(), workers=1, max_plies=6) as pool:
+        assert pool.apply(signal.getsignal, (signal.SIGINT,)) == signal.SIG_IGN

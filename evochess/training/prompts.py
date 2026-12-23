@@ -43,7 +43,8 @@ class QuestionaryPrompter:
         bindings = prompt.application.key_bindings
         assert isinstance(bindings, KeyBindings)
         _abort_on_escape(bindings)
-        return _answer(prompt.ask())
+        # unsafe_ask deixa o KeyboardInterrupt subir: a mensagem de saída é do passo a passo
+        return prompt.unsafe_ask()
 
     def text(self, question: str, *, default: str = "") -> str:
         import questionary
@@ -51,7 +52,7 @@ class QuestionaryPrompter:
 
         bindings = KeyBindings()
         _abort_on_escape(bindings)
-        return _answer(questionary.text(question, default=default, key_bindings=bindings).ask())
+        return questionary.text(question, default=default, key_bindings=bindings).unsafe_ask()
 
 
 def _abort_on_escape(bindings: Any) -> None:
@@ -61,10 +62,3 @@ def _abort_on_escape(bindings: Any) -> None:
     @bindings.add(Keys.Escape, eager=True)
     def _(event: Any) -> None:
         event.app.exit(exception=KeyboardInterrupt, style="class:aborting")
-
-
-def _answer(answer: str | None) -> str:
-    # questionary devolve None quando a pergunta é abortada
-    if answer is None:
-        raise KeyboardInterrupt
-    return answer

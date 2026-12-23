@@ -2,6 +2,7 @@
 
 import multiprocessing
 import random
+import signal
 import threading
 from collections import defaultdict
 from collections.abc import Iterator, Sequence
@@ -213,6 +214,15 @@ def _init_worker(
     _worker_context = WorkerContext(config, max_plies, stockfish)
 
 
+def _init_pool_worker(
+    config: neat.Config, max_plies: int, stockfish: StockfishSettings | None = None
+) -> None:
+    # O Ctrl+C do terminal chega a todos os processos do console: quem interrompe o treino é o
+    # processo principal, que derruba o pool.
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    _init_worker(config, max_plies, stockfish)
+
+
 def worker_context() -> WorkerContext:
     """Contexto do worker atual; tarefas enviadas ao pool do treino o leem daqui."""
     assert _worker_context is not None
@@ -255,7 +265,9 @@ def create_pool(
     abriu; com erro, o pool é derrubado (`terminate`), e o Stockfish de cada worker sai ao ver a
     entrada dele fechar."""
     context = multiprocessing.get_context("spawn")
-    pool = context.Pool(workers, initializer=_init_worker, initargs=(config, max_plies, stockfish))
+    pool = context.Pool(
+        workers, initializer=_init_pool_worker, initargs=(config, max_plies, stockfish)
+    )
     try:
         yield pool
     except BaseException:

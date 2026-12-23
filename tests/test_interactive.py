@@ -1,6 +1,7 @@
 """O passo a passo do `evochess-train` monta os argumentos certos; só o teste do fim treina."""
 
 import io
+import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -24,6 +25,7 @@ from evochess.training.interactive import (
     RUN_NOW,
     STOCKFISH_FROM_ENV,
     STOCKFISH_PATH,
+    command_line,
     execute,
     guided_argv,
     list_runs,
@@ -353,6 +355,17 @@ def test_summary_shows_the_equivalent_command(runs: Path, stockfish_in) -> None:
     assert "uv run evochess-train --preset explore --generations 100" in printed(output)
 
 
+def test_command_line_can_be_pasted_in_the_shell_of_the_system() -> None:
+    checkpoint = str(Path("runs") / "a" / "checkpoint-1")
+    stockfish = str(Path("Program Files") / "stockfish")
+    line = command_line(["--resume", checkpoint, "--stockfish", stockfish])
+    quote = '"' if os.name == "nt" else "'"
+    assert line == (
+        "uv run evochess-train --resume runs/a/checkpoint-1 "
+        f"--stockfish {quote}Program Files/stockfish{quote}"
+    )
+
+
 # ── Execução ────────────────────────────────────────────────────────────────
 
 
@@ -377,9 +390,8 @@ def test_an_interrupted_new_run_shows_how_to_continue(runs: Path) -> None:
     text = printed(output)
     assert "Treino interrompido; o último checkpoint ficou salvo." in text
     checkpoint = runs / "20261223-100000" / "checkpoints" / "checkpoint-3"
-    assert (
-        f"Continuar o treino  uv run evochess-train --resume {checkpoint} --stockfish auto" in text
-    )
+    command = command_line(["--resume", str(checkpoint), "--stockfish", "auto"])
+    assert f"Continuar o treino  {command}" in text
 
 
 def test_main_without_arguments_in_a_terminal_opens_the_wizard(
@@ -426,4 +438,5 @@ def test_continuing_a_real_run_through_the_wizard(runs: Path, stockfish_in) -> N
     output = console()
     execute(argv, output, runs, lambda argv: run_train([*argv, "--workers", "1"]))
     assert (RunDir(root).checkpoints_dir / "checkpoint-2").exists()
-    assert f"--resume {root / 'checkpoints' / 'checkpoint-2'}" in printed(output)
+    checkpoint = root / "checkpoints" / "checkpoint-2"
+    assert command_line(["--resume", str(checkpoint)]) in printed(output)
