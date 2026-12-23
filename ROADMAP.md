@@ -10,7 +10,7 @@
 >
 > **Arquivo morto:** [DECISIONS_ARCHIVE.md](DECISIONS_ARCHIVE.md) — itens encerrados saem dos dois documentos pra lá, inteiros. Consulta por ID.
 >
-> **Última mudança (2026-12-22):** Decidido o Stockfish como âncora única do Elo (1320) e a F14 entrou no marco da régua.
+> **Última mudança (2026-12-23):** Planejado o passo a passo guiado do evochess-train (F24), no marco da padronização.
 
 ## Glossário
 
@@ -22,13 +22,14 @@
 | **N2** | — | Saber se o bot está melhorando de geração em geração | — | [F12](#f12), [F13](#f13), [F18](#f18), [F22](#f22), [F23](#f23) | — | — | — |
 | **N3** | — | Jogar contra o bot numa tela bonita | — | [F18](#f18), [F20](#f20) | — | — | — |
 | **N4** | — | Rever as partidas que os bots jogaram | — | [F14](#f14) | — | — | — |
-| **N5** | — | Saber qual modelagem faz o bot evoluir melhor | — | [F15](#f15), [F16](#f16), [F17](#f17), [F21](#f21), [F22](#f22) | — | — | — |
+| **N5** | — | Saber qual modelagem faz o bot evoluir melhor | — | [F15](#f15), [F16](#f16), [F17](#f17), [F21](#f21), [F22](#f22), [F24](#f24) | — | — | — |
 | [**F15**](#f15) | Spike | Saída de 3–4 números: a rede aponta a jogada direto | — | — | — | — | 🔍 |
 | [**F16**](#f16) | Spike | Comparar representações de entrada | — | — | Médio | Bom | 💤 |
 | [**F17**](#f17) | Spike | EvoX numa rede de forma fixa | — | — | — | — | 🔍 |
 | [**F18**](#f18) | Feature | Bot fala UCI | — | — | Médio | Bom | 💤 |
 | [**F19**](#f19) | Feature | Olhar 2 lances à frente (minimax) | — | — | Médio | Bom | 💤 |
 | [**F20**](#f20) | Feature | Ajuste fino com partidas contra pessoas | — | — | — | — | 🔍 |
+| [**F24**](#f24) | Feature | Passo a passo guiado do evochess-train | M5 | — | Médio | Bom | ⏳ |
 
 <details>
 <summary><strong>Concluído / decidido / descartado (12 itens — clique pra expandir)</strong></summary>
@@ -58,6 +59,7 @@
 
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| [**F24**](#f24) | Feature | Passo a passo guiado do evochess-train | M5 · 3º | 0 | Médio | Bom | ⏳ |
 | [**F15**](#f15) | Spike | Saída de 3–4 números: a rede aponta a jogada direto | — | 0 | — | — | 🔍 |
 | [**F17**](#f17) | Spike | EvoX numa rede de forma fixa | — | 0 | — | — | 🔍 |
 | [**F20**](#f20) | Feature | Ajuste fino com partidas contra pessoas | — | 0 | — | — | 🔍 |
@@ -72,12 +74,13 @@
 >
 > **Serve:** N2, N5
 >
-> **Progresso:** 2/2 concluídos
+> **Progresso:** 2/3 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [**F21**](#f21) | Feature | Presets de mutação e fases no treino | — | ✅ Concluído |
 | 2 | [**F22**](#f22) | Feature | Notebook de análise de execuções | — | ✅ Concluído |
+| 3 | [**F24**](#f24) | Feature | Passo a passo guiado do evochess-train | — | ⏳ Pendente |
 
 ### M6 — Régua mais dura
 
@@ -108,7 +111,12 @@
 
 ## ⏳ Pendente
 
-> Nenhum item neste status.
+| ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **F24** | Feature | Passo a passo guiado do evochess-train | N5 | — | M5 | — | Médio | Baixo | Médio | Bom |
+
+<a id="f24"></a>
+**F24 — Passo a passo guiado do `evochess-train`.** `uv run evochess-train` sem opções, num terminal, abre um passo a passo que monta a linha de comando e roda o treino, no mesmo padrão do Function-Predictor e do PrevisorLoteria; com qualquer opção, ou fora de um terminal, o comando segue como hoje. Mecanismo: `evochess/training/interactive.py` (uma função por passo, com Voltar e Sair) e `evochess/training/prompts.py` (contrato `Prompter`, versão em questionary importada só quando há pergunta; `rich` desenha o resumo). O corpo do `main` vira `run_train(argv)`, que o passo a passo chama, então as validações continuam num lugar só. Passos: treino novo ou continuar uma execução de `runs/` (do último checkpoint); ao continuar, manter a fase ou abrir uma nova com preset; em treino novo, preset, população e Stockfish na liga; gerações; resumo com o comando equivalente e "Rodar?". Depois do treino, os próximos passos mostram o notebook, a tela de jogo e o comando que continua do último checkpoint. `tests/test_interactive.py` percorre os caminhos com um dublê do `Prompter`. Gatilho: já, para alinhar com os projetos irmãos.
 
 ---
 
